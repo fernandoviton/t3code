@@ -10,6 +10,14 @@ once there are enough to be worth a build.
 The composer's **+** menu offers **Photo Library** and **Choose Files**, but no
 camera. Add **Take Photo** (iOS first; Android gets it for free).
 
+Upstream tracks it in Ideas discussion
+[#7931](https://github.com/pingdotgg/t3code/discussions/7931), still waiting
+for a maintainer to approve the scope. PR
+[#12108](https://github.com/pingdotgg/t3code/pull/12108) built it and was
+closed only for lacking that approval. Check both first: if it ships upstream,
+the App Store app gets it and this item can go. If we build it ourselves,
+start from #12108's branch.
+
 How it would be built (checked against the code on 2026-10-22):
 
 - `apps/mobile/src/lib/composerImages.ts`: give `pickComposerMedia` a
