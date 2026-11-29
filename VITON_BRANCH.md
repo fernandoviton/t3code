@@ -40,6 +40,7 @@ corepack pnpm install --frozen-lockfile
 (cd apps/web && corepack pnpm exec vp test run --project unit src/components/sidebar)
 (cd apps/web && corepack pnpm exec effect-tsgo tsrs --noEmit)
 git push fork viton
+git push fork vX.Y.Z           # the Windows build names itself after this tag
 ```
 
 ## Trying a change
