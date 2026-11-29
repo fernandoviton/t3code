@@ -1405,8 +1405,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
       <div
-        // An HTML preview can run wider than the chat column; other rows clip sideways at the frame,
-        // so a wide table can break out of the lane (see .chat-markdown-breakout).
+        // HTML previews run wider than the chat column; other rows clip at the frame so wide tables
+        // can break out of the lane (see .chat-markdown-breakout).
         className={cn(
           "messages-timeline-row-frame",
           item.kind !== "html-render" && "overflow-x-clip",

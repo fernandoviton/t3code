@@ -192,5 +192,10 @@ export function resolveChatCanvasLayout({
           width: htmlPreviewWidth,
         }
       : { left: chat.left, width: chat.width };
-  return { chat, htmlPreview, frame, overlapsChat, overlapsDetailsCard };
+  // viton: wide chat tables grow evenly around the chat column, clear of the same obstacles.
+  const chatCenter = chat.left + chat.width / 2;
+  const tableBreakoutWidth = overlapsChat
+    ? chat.width
+    : Math.max(chat.width, 2 * Math.min(chatCenter - padding, laneEnd - chatCenter));
+  return { chat, htmlPreview, tableBreakoutWidth, frame, overlapsChat, overlapsDetailsCard };
 }
