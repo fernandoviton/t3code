@@ -930,7 +930,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     max-width: var(--chat-content-max-width);
   }
 
+  /* The inline-size container wide tables in assistant replies measure
+     against; see .chat-markdown-breakout. */
   .messages-timeline-row-frame {
+    container-type: inline-size;
+    overflow-x: clip;
     padding-inline: 0;
   }
 
@@ -2072,6 +2076,33 @@ code {
 .chat-markdown .chat-markdown-table-container[data-expanded="true"] td {
   max-width: 24rem;
   overflow-wrap: anywhere;
+}
+
+/* Assistant replies let a wide table break out of the prose column, centered
+   on it, up to the timeline row's width (capped at the Wide chat width). The
+   table never gets narrower than the prose. --chat-row-width resolves 100cqw
+   against the row frame; inside, 100cqw is the markdown root (the prose). */
+@property --chat-row-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.chat-markdown-breakout {
+  container-type: inline-size;
+  --chat-row-width: 100cqw;
+}
+
+.chat-markdown-breakout > .chat-markdown-table-container {
+  display: flex;
+  justify-content: center;
+  margin-inline: min(0px, calc((100% - min(var(--chat-row-width), 72rem)) / 2));
+}
+
+.chat-markdown-breakout > .chat-markdown-table-container > .chat-markdown-table-frame {
+  width: max-content;
+  min-width: 100cqw;
+  max-width: 100%;
 }
 
 :root {

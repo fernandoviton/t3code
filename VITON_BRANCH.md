@@ -99,6 +99,7 @@ Mobile features waiting for our own iOS build are listed in
 | Sidebar usage rings        | Deployed | `apps/web/src/components/sidebar/SidebarUsageItem.tsx`, `sidebarUsageRings.logic.ts`, `sidebarUsageRings.logic.test.ts` | `apps/web/src/components/sidebar/SidebarChrome.tsx` (swaps the Usage item); `packages/contracts/src/rpc.ts`, `apps/server/src/ws.ts`, `packages/client-runtime/src/state/server.ts` (`refreshUsage` flag on `server.refreshProviders`)                                                                                                                                                                                                                                       |
 | One-off scheduled messages | Deployed | none                                                                                                                    | `packages/contracts/src/scheduledTask.ts` (`once` trigger), `orchestratorMcp.ts`; `apps/server/src/scheduledTasks/Schedule.ts`, `ScheduledTaskService.ts`; `apps/web/src/components/settings/ScheduledTasksSettings.tsx`, `scheduledTasksSettings.logic.ts`, `threadActionMenu.logic.ts`, `hooks/useThreadActionMenu.ts`, `Sidebar.tsx`; `apps/mobile/src/features/settings/scheduledTaskDraft.ts`, `SettingsScheduledTasksRouteScreen.tsx`; `docs/user/project-settings.md` |
 | Auto-resume on by default  | Built    | none                                                                                                                    | `packages/contracts/src/settings.ts` (`autoResumeLimitedThreads` default `true`); `docs/user/thread-sidebar.md`                                                                                                                                                                                                                                                                                                                                                              |
+| Wide chat tables           | Built    | none                                                                                                                    | `apps/web/src/index.css` (row frame container, `.chat-markdown-breakout` rules); `apps/web/src/components/ChatMarkdown.tsx` (`chat-markdown-table-frame` wrapper); `apps/web/src/components/chat/MessagesTimeline.tsx` (row clip moved to the frame, class on assistant markdown)                                                                                                                                                                                            |
 
 ### Sidebar usage rings
 
@@ -142,3 +143,11 @@ picker chooses a thread or a new one.
 - The server rejects a run time in the past.
 - Not gated by server capability: a client on an older server gets a save
   error.
+
+### Wide chat tables
+
+A table at the top level of an assistant reply can grow wider than the
+prose column, centered on it, up to the timeline row's width capped at
+72rem (the Wide chat width). It is never narrower than the prose, and
+anything wider still scrolls. Pure CSS (container query units plus a
+registered `--chat-row-width`), so there is no logic to unit test.
