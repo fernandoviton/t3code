@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { LimitPoolWindow } from "@t3tools/shared/usageLimits";
+import { T, useGT } from "gt-react";
 import { ChartNoAxesColumnIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -77,9 +78,11 @@ function LegendRow({
   readonly color: string;
   readonly now: number;
 }) {
+  const gt = useGT();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   if (!window) return null;
   const nextReset = window.resets[0]?.at;
+  const used = gt("{label} {percent}% used", { label, percent: window.usedPercent });
   return (
     <span className="flex items-center gap-2 tabular-nums">
       <span
@@ -87,10 +90,16 @@ function LegendRow({
         style={{ backgroundColor: ringColor(window, color) }}
       />
       <span>
-        {label} {window.usedPercent}% used
         {nextReset !== undefined
-          ? ` · resets ${formatUpcomingTimestamp(new Date(nextReset).toISOString(), timestampFormat, now)}`
-          : ""}
+          ? gt("{used} · resets {time}", {
+              used,
+              time: formatUpcomingTimestamp(
+                new Date(nextReset).toISOString(),
+                timestampFormat,
+                now,
+              ),
+            })
+          : used}
       </span>
     </span>
   );
@@ -104,6 +113,7 @@ const lastUsageRefreshAt = new Map<string, number>();
 
 function useMinuteClock(): number {
   const [now, setNow] = useState(() => Date.now());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer keeps reset times current while mounted
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), MINUTE);
     return () => clearInterval(id);
@@ -112,15 +122,13 @@ function useMinuteClock(): number {
 }
 
 /**
- * The footer's Usage button. With Claude limits reported it draws two rings,
- * session outside and weekly inside, and hovering lists both; the popup is the
- * whole view, so clicking does nothing. Background checks pause while T3 is
- * unfocused and Claude's probe is cached, so opening the popup forces a fresh
- * read, at most every 30 seconds per instance. Without limits it is the plain
- * chart icon that opens the Usage page.
+ * The footer's Usage button: session and weekly Claude rings whose hover popup is the whole view.
+ * Opening it forces a fresh read (at most every 30s per instance), since background checks pause
+ * while T3 is unfocused. Without limits it is the plain chart icon that opens the Usage page.
  */
 export function SidebarUsageItem({ onClick }: { readonly onClick: () => void }) {
-  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const gt = useGT();
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   // Limits arrive through the presentation stream; the minute clock only keeps
   // the reset times and pooling honest between updates.
   const now = useMinuteClock();
@@ -143,13 +151,13 @@ export function SidebarUsageItem({ onClick }: { readonly onClick: () => void }) 
   };
   const label = rings
     ? [
-        "Usage",
-        rings.session ? `session ${rings.session.usedPercent}%` : null,
-        rings.weekly ? `weekly ${rings.weekly.usedPercent}%` : null,
+        gt("Usage"),
+        rings.session ? gt("session {percent}%", { percent: rings.session.usedPercent }) : null,
+        rings.weekly ? gt("weekly {percent}%", { percent: rings.weekly.usedPercent }) : null,
       ]
         .filter(Boolean)
         .join(", ")
-    : "Usage";
+    : gt("Usage");
 
   return (
     <SidebarMenuItem className="shrink-0">
@@ -176,14 +184,24 @@ export function SidebarUsageItem({ onClick }: { readonly onClick: () => void }) 
           {rings ? (
             <span className="flex flex-col gap-1">
               <span className="flex items-center gap-2 font-medium">
-                Claude usage
+                <T>Claude usage</T>
                 {refreshing > 0 ? <Spinner size="xs" tone="muted" /> : null}
               </span>
-              <LegendRow label="Session" window={rings.session} color={SESSION_COLOR} now={now} />
-              <LegendRow label="Weekly" window={rings.weekly} color={WEEKLY_COLOR} now={now} />
+              <LegendRow
+                label={gt("Session")}
+                window={rings.session}
+                color={SESSION_COLOR}
+                now={now}
+              />
+              <LegendRow
+                label={gt("Weekly")}
+                window={rings.weekly}
+                color={WEEKLY_COLOR}
+                now={now}
+              />
             </span>
           ) : (
-            "Usage"
+            gt("Usage")
           )}
         </TooltipPopup>
       </Tooltip>

@@ -4,7 +4,7 @@ Our long-lived branch of T3 Code. It is based on the latest **stable
 release** of upstream (`pingdotgg/t3code`) and carries our own features on
 top. Commit straight to `viton`; no PRs.
 
-**Current base: `v0.1.0`.**
+**Current base: `v0.1.13`.**
 
 Remotes:
 
@@ -23,7 +23,8 @@ plain `vX.Y.Z` tags. Ignore the `-nightly.*` and `-preview.*` tags.
 - List every upstream file a feature touches in the table below, so a merge
   conflict points straight at the feature that caused it.
 - Every feature ships with a unit test for its logic and passes
-  `vp fmt`, `vp lint`, and `tsc-rs --noEmit` in the app it touches.
+  `vp fmt`, `vp lint`, and `corepack pnpm exec effect-tsgo tsrs --noEmit` in
+  the app it touches.
 
 ## Moving to a new release
 
@@ -37,7 +38,7 @@ git tag -l 'v*' | grep -vE 'nightly|preview' | sort -V | tail -1   # newest stab
 git merge vX.Y.Z               # resolve conflicts using the table below
 corepack pnpm install --frozen-lockfile
 (cd apps/web && corepack pnpm exec vp test run --project unit src/components/sidebar)
-(cd apps/web && corepack pnpm run typecheck)
+(cd apps/web && corepack pnpm exec effect-tsgo tsrs --noEmit)
 git push fork viton
 ```
 
@@ -94,12 +95,11 @@ git tag "$tag" && git push fork "$tag"
 Mobile features waiting for our own iOS build are listed in
 [VITON_MOBILE_BACKLOG.md](VITON_MOBILE_BACKLOG.md).
 
-| Feature                    | Status   | New files                                                                                                               | Upstream files touched                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sidebar usage rings        | Deployed | `apps/web/src/components/sidebar/SidebarUsageItem.tsx`, `sidebarUsageRings.logic.ts`, `sidebarUsageRings.logic.test.ts` | `apps/web/src/components/sidebar/SidebarChrome.tsx` (swaps the Usage item); `packages/contracts/src/rpc.ts`, `apps/server/src/ws.ts`, `packages/client-runtime/src/state/server.ts` (`refreshUsage` flag on `server.refreshProviders`)                                                                                                                                                                                                                                       |
-| One-off scheduled messages | Deployed | none                                                                                                                    | `packages/contracts/src/scheduledTask.ts` (`once` trigger), `orchestratorMcp.ts`; `apps/server/src/scheduledTasks/Schedule.ts`, `ScheduledTaskService.ts`; `apps/web/src/components/settings/ScheduledTasksSettings.tsx`, `scheduledTasksSettings.logic.ts`, `threadActionMenu.logic.ts`, `hooks/useThreadActionMenu.ts`, `Sidebar.tsx`; `apps/mobile/src/features/settings/scheduledTaskDraft.ts`, `SettingsScheduledTasksRouteScreen.tsx`; `docs/user/project-settings.md` |
-| Auto-resume on by default  | Built    | none                                                                                                                    | `packages/contracts/src/settings.ts` (`autoResumeLimitedThreads` default `true`); `docs/user/thread-sidebar.md`                                                                                                                                                                                                                                                                                                                                                              |
-| Wide chat tables           | Built    | none                                                                                                                    | `apps/web/src/index.css` (row frame container, `.chat-markdown-breakout` rules); `apps/web/src/components/ChatMarkdown.tsx` (`chat-markdown-table-frame` wrapper); `apps/web/src/components/chat/MessagesTimeline.tsx` (row clip moved to the frame, class on assistant markdown)                                                                                                                                                                                            |
+| Feature                   | Status   | New files                                                                                                               | Upstream files touched                                                                                                                                                                                                                                                                                                |
+| ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sidebar usage rings       | Deployed | `apps/web/src/components/sidebar/SidebarUsageItem.tsx`, `sidebarUsageRings.logic.ts`, `sidebarUsageRings.logic.test.ts` | `apps/web/src/components/sidebar/SidebarChrome.tsx` (swaps the Usage item); `packages/contracts/src/rpc.ts`, `apps/server/src/ws.ts`, `packages/client-runtime/src/state/server.ts` (`refreshUsage` flag on `server.refreshProviders`)                                                                                |
+| Auto-resume on by default | Built    | none                                                                                                                    | `packages/contracts/src/settings.ts` (`autoResumeLimitedThreads` default `true`); `docs/user/thread-sidebar.md`                                                                                                                                                                                                       |
+| Wide chat tables          | Built    | none                                                                                                                    | `apps/web/src/index.css` (row frame container, `.chat-markdown-breakout` rules); `apps/web/src/components/chat/MarkdownTable.tsx` (`chat-markdown-table-frame` wrapper); `apps/web/src/components/chat/MessagesTimeline.tsx` (row clip moved to the frame); `TimelineAssistantRows.tsx` (class on assistant markdown) |
 
 ### Sidebar usage rings
 
@@ -118,7 +118,8 @@ subscription limits as two rings, like Claude Code's `/usage`:
   which opens the Usage page.
 
 The data is the provider snapshot T3 already streams to the web app
-(`ServerProvider.usageLimits`), pooled across environments with the same
+(`ServerProvider.usageLimits`, read through
+`presentationsWithProvidersAtom` like the Usage page), pooled across environments with the same
 helpers as the Usage page. On its own it goes stale: background checks only
 run while a T3 window is focused, Claude's usage probe is cached for 5
 minutes, and `rate_limit_event`s during turns are sparse. Hence the forced
@@ -130,19 +131,11 @@ Ideas for later:
 - Show other providers' limits (Codex etc.) when Claude isn't configured.
 - Amber warning tier before red.
 
-### One-off scheduled messages
+### One-off scheduled messages (dropped)
 
-A **Once** trigger for scheduled tasks (`{type:"once", runAt}`), mainly to
-queue a prompt for when a usage limit resets. **Schedule message…** in a
-thread's menu opens the task form bound to that thread; the form's **Run in**
-picker chooses a thread or a new one.
-
-- It fires one time. A run missed while the server was off fires on boot,
-  unlike fixed-time runs. Any run, including **Run now**, uses it up.
-- Into an existing thread it is queued, so it waits for a running turn.
-- The server rejects a run time in the past.
-- Not gated by server capability: a client on an older server gets a save
-  error.
+Upstream shipped its own **Once** trigger and thread picker in `v0.1.13`
+(#28104), so the `v0.1.13` merge took upstream's version and dropped ours,
+including the thread menu's **Schedule message…** entry.
 
 ### Wide chat tables
 
