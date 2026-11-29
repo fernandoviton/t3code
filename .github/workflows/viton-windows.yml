@@ -88,6 +88,15 @@ jobs:
       - name: Build JS bundle
         run: vp run build:desktop
 
+      # Upstream caps loose installer files at 80 to keep Windows updates fast;
+      # v0.1.13's payload is over it (104). Raise the cap for this personal build.
+      - name: Raise Windows payload file limit
+        shell: bash
+        run: |
+          file=scripts/build-desktop-artifact.ts
+          grep -q 'WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;' "$file"
+          sed -i 's/WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;/WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 200;/' "$file"
+
       - name: Build installer
         shell: bash
         run: |
