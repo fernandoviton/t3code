@@ -41,3 +41,12 @@ How it would be built (checked against the code on 2026-10-22):
   cover attaching photos. No new native module is needed.
 - Extend `apps/mobile/src/lib/composerFiles.test.ts` (it already mocks
   `expo-image-picker`) with the granted, denied, and canceled camera cases.
+
+## Click-to-load remote images in chat
+
+The web app no longer fetches remote images, video, or audio in Markdown
+until the user taps **Load** (see "Click-to-load remote media" in
+[VITON_BRANCH.md](VITON_BRANCH.md)). Mobile still loads them on render:
+`apps/mobile/src/features/threads/ThreadMarkdownImage.tsx` fetches any
+`http(s)` source straight away, which lets a prompt-injected document leak
+data through an image URL. Gate remote sources there the same way.

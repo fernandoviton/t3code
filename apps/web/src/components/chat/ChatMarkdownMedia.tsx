@@ -1,7 +1,7 @@
 import { mediaFileReference, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import type { AssetResource, EnvironmentId, SOURCE_CONTROL_MEDIA_ASSET } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { GlobeIcon, TriangleAlertIcon } from "lucide-react";
 import {
   createContext,
   memo,
@@ -11,6 +11,7 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 
 import { useAssetUrlRefresh, useAssetUrlState } from "../../assets/assetUrls";
@@ -18,6 +19,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { MediaActions, type MediaActionSource } from "../media/MediaActions";
+import { InlineButton } from "../ui/button";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { markdownImageGallery, markdownImageItems } from "./markdownImageGallery";
@@ -171,6 +173,70 @@ export function ChatMarkdownImageFallback(props: {
     <MediaActions source={props.actionsSource}>{content}</MediaActions>
   ) : (
     content
+  );
+}
+
+/** http(s) and protocol-relative sources; `data:` and `blob:` already hold their bytes. */
+export function isRemoteMarkdownMediaUri(uri: string): boolean {
+  return /^(?:https?:)?\/\//i.test(uri.trim());
+}
+
+function remoteMediaHost(uri: string): string {
+  try {
+    return new URL(uri.trim(), "https://invalid.invalid").host || uri;
+  } catch {
+    return uri;
+  }
+}
+
+/**
+ * Agent output can be steered by a document it read, and a remote image's URL can carry what it
+ * read to anyone, so remote media loads only when the user asks for that one item.
+ */
+export function ChatMarkdownRemoteMediaGate(props: {
+  readonly uri: string;
+  readonly alt: string;
+  readonly kind: "image" | "video" | "audio";
+  readonly copyMarkdown: string | undefined;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const [loaded, setLoaded] = useState(false);
+  if (loaded) return props.children;
+  const host = remoteMediaHost(props.uri);
+  const label =
+    props.kind === "audio"
+      ? gt("Remote audio")
+      : props.kind === "video"
+        ? gt("Remote video")
+        : gt("Remote image");
+  const load = (event: ReactMouseEvent) => {
+    // An image inside a Markdown link must not follow the link.
+    event.preventDefault();
+    event.stopPropagation();
+    setLoaded(true);
+  };
+  return (
+    <span
+      data-markdown-copy={props.copyMarkdown}
+      className={cn(
+        CHAT_MARKDOWN_MEDIA_LAYOUT_CLASS_NAME,
+        "rounded-md border border-border/40 bg-muted/40 px-2 py-1 text-xs text-muted-foreground",
+      )}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        <GlobeIcon aria-hidden className="size-3.5 shrink-0" />
+        <span data-thread-find-ignore>{[label, props.alt, host].filter(Boolean).join(" · ")}</span>
+        <InlineButton
+          touchTarget="padded"
+          aria-label={gt("Load from {host}", { host })}
+          title={props.uri}
+          onClick={load}
+        >
+          {gt("Load", { $context: "verb, fetches one remote image or media file" })}
+        </InlineButton>
+      </span>
+    </span>
   );
 }
 

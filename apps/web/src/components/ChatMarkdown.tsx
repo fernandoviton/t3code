@@ -216,7 +216,9 @@ import {
   ChatMarkdownAssetImage,
   ChatMarkdownImage,
   ChatMarkdownImageFallback,
+  ChatMarkdownRemoteMediaGate,
   ChatMarkdownVideo,
+  isRemoteMarkdownMediaUri,
   MarkdownLinkContext,
   markdownImageCopy,
 } from "./chat/ChatMarkdownMedia";
@@ -1689,7 +1691,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       if (imageSource._tag !== "Direct" && !(filePath && threadRef)) {
         return <ChatMarkdownImageFallback alt={altText} copyMarkdown={copyMarkdown} kind="audio" />;
       }
-      return (
+      const audio = (
         <InlineAudioPreview
           key={classifiedSrc}
           name={name}
@@ -1708,6 +1710,19 @@ const CHAT_MARKDOWN_COMPONENTS = {
               ? { src: resolveProtocolRelativeMediaUrl(imageSource.uri) }
               : {})}
         />
+      );
+      return imageSource._tag === "Direct" && isRemoteMarkdownMediaUri(imageSource.uri) ? (
+        <ChatMarkdownRemoteMediaGate
+          key={imageSource.uri}
+          uri={imageSource.uri}
+          alt={altText}
+          kind="audio"
+          copyMarkdown={copyMarkdown}
+        >
+          {audio}
+        </ChatMarkdownRemoteMediaGate>
+      ) : (
+        audio
       );
     }
     if (shouldRenderMarkdownImageAsFileLink(imageSource, mediaKind)) {
@@ -1763,8 +1778,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
         src: mediaSrc,
         ...(reference ? { reference } : {}),
       };
-      if (kind === "video") {
-        return (
+      const media =
+        kind === "video" ? (
           <ChatMarkdownVideo
             src={mediaSrc}
             alt={altText}
@@ -1773,22 +1788,33 @@ const CHAT_MARKDOWN_COMPONENTS = {
             style={authoredSizeStyle}
             actionsSource={actionsSource}
           />
+        ) : (
+          <ChatMarkdownImage
+            key={mediaSrc}
+            src={mediaSrc}
+            alt={altText}
+            copyMarkdown={copyMarkdown}
+            standalone={standalone}
+            className={className}
+            style={authoredSizeStyle}
+            imageProps={imageProps}
+            actionsSource={actionsSource}
+            originalUrl={originalUrl}
+            onImageExpand={imageExpand}
+          />
         );
-      }
-      return (
-        <ChatMarkdownImage
+      return isRemoteMarkdownMediaUri(imageSource.uri) ? (
+        <ChatMarkdownRemoteMediaGate
           key={mediaSrc}
-          src={mediaSrc}
+          uri={imageSource.uri}
           alt={altText}
+          kind={kind}
           copyMarkdown={copyMarkdown}
-          standalone={standalone}
-          className={className}
-          style={authoredSizeStyle}
-          imageProps={imageProps}
-          actionsSource={actionsSource}
-          originalUrl={originalUrl}
-          onImageExpand={imageExpand}
-        />
+        >
+          {media}
+        </ChatMarkdownRemoteMediaGate>
+      ) : (
+        media
       );
     }
     const hostImageUrl = use(HostImageUrlContext);
