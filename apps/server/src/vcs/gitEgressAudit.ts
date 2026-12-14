@@ -68,6 +68,7 @@ export function gitRemoteOperation(args: ReadonlyArray<string>): GitRemoteOperat
 }
 
 const SCP_LIKE = /^(?:[^@/\s]+@)?([^:/\s]+):(?!\/\/)(.+)$/;
+const WINDOWS_PATH = /^[a-z]:[\\/]/i;
 
 function remoteTarget(remoteUrl: string): Partial<EgressAuditEvent> {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(remoteUrl)) {
@@ -80,7 +81,7 @@ function remoteTarget(remoteUrl: string): Partial<EgressAuditEvent> {
       return {};
     }
   }
-  const scp = SCP_LIKE.exec(remoteUrl);
+  const scp = WINDOWS_PATH.test(remoteUrl) ? null : SCP_LIKE.exec(remoteUrl);
   return scp ? { scheme: "ssh", host: scp[1]!, path: scp[2]! } : {};
 }
 
@@ -102,4 +103,7 @@ export function gitRemoteEgressEvent(input: {
 
 /** Whether `remote` is already a URL or path rather than a configured remote's name. */
 export const isRemoteLocation = (remote: string) =>
-  /^[a-z][a-z0-9+.-]*:\/\//i.test(remote) || SCP_LIKE.test(remote) || /^[./~]/.test(remote);
+  /^[a-z][a-z0-9+.-]*:\/\//i.test(remote) ||
+  WINDOWS_PATH.test(remote) ||
+  SCP_LIKE.test(remote) ||
+  /^[./~]/.test(remote);

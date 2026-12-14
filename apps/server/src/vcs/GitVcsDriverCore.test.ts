@@ -8,7 +8,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { assert, it, describe } from "@effect/vitest";
-import { afterAll, vi } from "vite-plus/test";
+import { afterAll, expect, vi } from "vite-plus/test";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
@@ -788,7 +788,6 @@ it.effect("reads the project's own repository when the server inherited GIT_DIR"
 it.effect("records remote Git operations with the remote's URL in the egress audit log", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
       const cwd = yield* makeTmpDir();
       const remote = yield* makeTmpDir("git-vcs-driver-remote-");
       const auditDir = yield* makeTmpDir("git-vcs-driver-audit-");
@@ -804,13 +803,19 @@ it.effect("records remote Git operations with the remote's URL in the egress aud
       yield* git(cwd, ["remote", "add", "origin", `file://${remote}`]);
       yield* withGitFileProtocol(git(cwd, ["fetch", "--quiet", "--", "origin"]));
       yield* git(cwd, ["status", "--porcelain"]);
-      yield* Effect.promise(() => flushEgressAudit());
-      const [file] = yield* fileSystem.readDirectory(auditDir);
-      const records = (yield* fileSystem.readFileString(NodePath.join(auditDir, file!)))
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line) as Record<string, unknown>);
-      assert.lengthOf(records, 1);
+      // The URL lookup runs beside the fetch, so its record can land a moment later.
+      const readRecords = async () => {
+        await flushEgressAudit();
+        const [file] = NodeFS.readdirSync(auditDir);
+        return file === undefined
+          ? []
+          : NodeFS.readFileSync(NodePath.join(auditDir, file), "utf8")
+              .trim()
+              .split("\n")
+              .map((line) => JSON.parse(line) as Record<string, unknown>);
+      };
+      yield* Effect.promise(() => expect.poll(readRecords).toHaveLength(1));
+      const records = yield* Effect.promise(readRecords);
       assert.deepInclude(records[0], {
         source: "child-process",
         decision: "observed",

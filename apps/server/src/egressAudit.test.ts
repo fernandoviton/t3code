@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   configureEgressAudit,
   flushEgressAudit,
+  flushEgressAuditSync,
   previewRequestEgressEvent,
   recordEgress,
   redactSecrets,
@@ -85,6 +86,48 @@ describe("toEgressAuditRecord", () => {
     );
     expect(redactSecrets("echo ghp_0123456789abcdefABCD")).toBe("echo ghp_***");
     expect(redactSecrets("https://a.test/?api_key=k1&b=2")).toBe("https://a.test/?api_key=***&b=2");
+  });
+
+  it.each([
+    ["GITHUB_TOKEN=ghx9secretvalue gh api user", "ghx9secretvalue"],
+    ["OPENAI_API_KEY=abc123secret python run.py", "abc123secret"],
+    ['curl -H "X-Api-Key: k9secretkey" https://a.test', "k9secretkey"],
+    ['curl -H "Cookie: sid=s3cr3t; theme=dark" https://a.test', "s3cr3t"],
+    ['curl -H "PRIVATE-TOKEN: glsecret99" https://gitlab.test', "glsecret99"],
+    ['curl -H "Authorization: Bearer abcdefgh12345" https://a.test', "abcdefgh12345"],
+    ["https://a.test/cb?client_secret=cs99secret&x=1", "cs99secret"],
+    ["https://a.test/cb?refresh_token=rt99secret", "rt99secret"],
+    ["https://a.test/cb?id_token=it99secret", "it99secret"],
+    ["https://a.test/cb?jwt=jw99secret", "jw99secret"],
+    ["https://s3.test/o?X-Amz-Signature=deadbeef99", "deadbeef99"],
+    ["https://a.test/oauth/callback?code=oc99secret&state=1", "oc99secret"],
+    ["//registry.npmjs.org/:_authToken=npm_abcdefghijklmnop", "abcdefghijklmnop"],
+    ["echo npm_abcdefghijklmnopqrst", "abcdefghijklmnopqrst"],
+    ["mysql -uroot -pS3cretPw db", "S3cretPw"],
+    ["sshpass -p s3cretpw ssh host", "s3cretpw"],
+    ["docker login -u me -p s3cretpw registry.test", "s3cretpw"],
+    ["tool --password=s3cretpw", "s3cretpw"],
+    ["tool --password s3cretpw", "s3cretpw"],
+    ['curl --data "user=me&password=s3cretpw" https://a.test', "s3cretpw"],
+    ["https://u:p@ss@host.test/x", "p@ss"],
+    ["https://u:p/ss@host.test/x", "p/ss"],
+    ["token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJlMTIz", "eyJzdWIiOiIxIn0"],
+  ])("redacts %s", (input, secret) => {
+    const redacted = redactSecrets(input);
+    expect(redacted).not.toContain(secret);
+    expect(redacted).toContain("***");
+  });
+
+  it("leaves ordinary URLs and commands readable", () => {
+    for (const text of [
+      "https://registry.npmjs.org/@scope/pkg",
+      "mkdir -p build/out",
+      "https://a.test/search?q=effect&page=2",
+      "git push origin main",
+    ]) {
+      expect(redactSecrets(text)).toBe(text);
+    }
+    expect(redactSecrets("https://u:p@ss@host.test/x")).toBe("https://***@host.test/x");
   });
 });
 
@@ -208,12 +251,12 @@ describe("audit log files", () => {
       env: { T3CODE_EGRESS_LOG_DAYS: "30" },
       warn: (line) => warnings.push(line),
       now: () => NOW,
-      maxBytes: 250,
+      maxBytes: 350,
+      maxDayBytes: 200,
     });
     recordEgress({ source: "guard", decision: "allowed", url: "https://github.com/" });
     await flushEgressAudit();
     expect(NodeFS.readdirSync(logDir()).sort()).toEqual([
-      "egress-2026-12-05.ndjson",
       "egress-2026-12-10.ndjson",
       "egress-2026-12-14.ndjson",
       "unrelated.txt",
@@ -222,7 +265,7 @@ describe("audit log files", () => {
 
   it("keeps a year by default", async () => {
     NodeFS.mkdirSync(logDir(), { recursive: true });
-    for (const day of ["2025-12-13", "2025-12-15", "2026-03-01"]) {
+    for (const day of ["2025-12-13", "2025-12-14", "2025-12-15", "2026-03-01"]) {
       NodeFS.writeFileSync(NodePath.join(logDir(), `egress-${day}.ndjson`), "{}\n");
     }
     resetEgressAudit(() => NOW);
@@ -236,6 +279,58 @@ describe("audit log files", () => {
     ]);
   });
 
+  it("caps each day on its own and never drops older days for a noisy one", async () => {
+    NodeFS.mkdirSync(logDir(), { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(logDir(), "egress-2026-12-01.ndjson"), "x".repeat(300));
+    resetEgressAudit(() => NOW);
+    configureEgressAudit({
+      directory: logDir(),
+      env: {},
+      warn: (line) => warnings.push(line),
+      now: () => NOW,
+      maxBytes: 1_000,
+      maxDayBytes: 400,
+    });
+    for (let index = 0; index < 10; index++) {
+      recordEgress({ source: "guard", decision: "allowed", url: `https://github.com/${index}` });
+    }
+    await flushEgressAudit();
+    recordEgress({ source: "guard", decision: "allowed", url: "https://github.com/late" });
+    await flushEgressAudit();
+    const today = readDay("2026-12-14");
+    expect(today.length).toBeGreaterThan(1);
+    expect(today.length).toBeLessThan(10);
+    expect(today.map((record) => record.path)).toEqual(
+      Array.from({ length: today.length }, (_, index) => `/${index}`),
+    );
+    expect(
+      NodeFS.statSync(NodePath.join(logDir(), "egress-2026-12-14.ndjson")).size,
+    ).toBeLessThanOrEqual(400);
+    expect(NodeFS.existsSync(NodePath.join(logDir(), "egress-2026-12-01.ndjson"))).toBe(true);
+    expect(warnings).toEqual([
+      expect.stringContaining("reached its daily cap; dropping records until tomorrow"),
+    ]);
+  });
+
+  it("warns once when records queued before configuration overflow", async () => {
+    resetEgressAudit(() => NOW);
+    for (let index = 0; index < 2_005; index++) {
+      recordEgress({ source: "guard", decision: "allowed", url: `https://github.com/${index}` });
+    }
+    configure();
+    await flushEgressAudit();
+    expect(readDay("2026-12-14")).toHaveLength(2_000);
+    expect(warnings).toEqual([expect.stringContaining("dropped 5 records")]);
+  });
+
+  it("writes queued records synchronously at shutdown", () => {
+    resetEgressAudit(() => NOW);
+    configure();
+    recordEgress({ source: "guard", decision: "allowed", url: "https://github.com/exit" });
+    flushEgressAuditSync();
+    expect(readDay("2026-12-14").map((record) => record.path)).toEqual(["/exit"]);
+  });
+
   it("takes the size cap from T3CODE_EGRESS_LOG_MAX_MB", async () => {
     NodeFS.mkdirSync(logDir(), { recursive: true });
     const big = "x".repeat(600 * 1024);
@@ -243,7 +338,7 @@ describe("audit log files", () => {
       NodeFS.writeFileSync(NodePath.join(logDir(), `egress-${day}.ndjson`), big);
     }
     resetEgressAudit(() => NOW);
-    configure({ T3CODE_EGRESS_LOG_MAX_MB: "1" });
+    configure({ T3CODE_EGRESS_LOG_MAX_MB: "2", T3CODE_EGRESS_LOG_DAY_MAX_MB: "1" });
     recordEgress({ source: "guard", decision: "allowed", url: "https://github.com/" });
     await flushEgressAudit();
     expect(NodeFS.readdirSync(logDir()).sort()).toEqual([

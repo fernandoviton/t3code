@@ -191,22 +191,32 @@ made, for looking back when something seems off.
   `~/.t3/userdata/logs/egress/` for the service and
   `%USERPROFILE%\.t3\userdata\logs\egress\` for the Windows desktop. The
   folder is 0700 and the files 0600.
-- Kept 365 days and about 512 MiB in total (oldest days go first; a day
-  that hits the cap drops further records). `T3CODE_EGRESS_LOG_DAYS=<n>`
-  changes the days (`0` turns the log off) and `T3CODE_EGRESS_LOG_MAX_MB=<n>`
-  the size cap.
+- Kept 365 days (today plus the 364 before it), at most 16 MiB per day
+  and about 512 MiB in total. A day that reaches its cap drops further
+  records until the next UTC day and warns once. Over the total, the oldest
+  closed days are deleted; a busy current day never pushes older days out.
+  `T3CODE_EGRESS_LOG_DAYS=<n>` changes the days (`0` turns the log off),
+  `T3CODE_EGRESS_LOG_DAY_MAX_MB=<n>` the daily cap and
+  `T3CODE_EGRESS_LOG_MAX_MB=<n>` the total.
 - Each line: `time`, `source`, `decision` (`allowed`/`refused`/`observed`),
   `scheme`, `host`, `port`, `method`, `path`, the first 256 characters of
   `query` plus `queryLength`, and where known `threadId`, `provider`, `tool`,
   `command` (first 512 characters, plus `commandLength`), `search`, `cwd`,
-  `reason`. Never bodies or headers. URL credentials, auth headers,
-  token-like query values and known key prefixes (`ghp_`, `sk-ant-`, …) are
-  redacted.
+  `reason`. Never bodies or headers. Redacted from URLs, commands and
+  queries: URL userinfo (up to the last `@` before the host), any
+  `NAME=value`, `name: value` header or query parameter whose name contains
+  token, key, secret, password, passwd, pwd, auth, sig, signature,
+  credential, jwt, session or cookie (and `code` in queries), cookie
+  headers, `--password`/`--token` values, `-u user:pass`, `mysql -p…`,
+  `sshpass`/`docker login -p`, JWTs, and known key prefixes (`ghp_`,
+  `github_pat_`, `sk-ant-`, `sk-`, `npm_`, `glpat-`, `xox?-`, `AKIA`).
+  Redaction is pattern-based, so treat the log as sensitive anyway.
 - Loopback traffic (localhost, 127.0.0.0/8, `::1`) is not egress and is left
   out unless it was refused. Tailnet traffic is kept.
 - Writing never blocks or fails a request; a write failure warns once.
-  Records made in the instant before the server configures the log are kept
-  in memory and written once it does.
+  Records made before the server configures the log are kept in memory (up
+  to 2000; overflow is reported once) and written once it does. What is
+  still queued at exit is written synchronously.
 
 Sources:
 
@@ -222,10 +232,14 @@ Sources:
   requests, which Playwright reports apart from the page.
 - `agent-tool`: what agents asked for, read from the provider-agnostic turn
   items (Claude, Codex and the other adapters): shell commands that can
-  reach the network (a URL, or tools such as curl, wget, ssh, scp, rsync,
-  git push/pull/fetch/clone, gh, npm/pnpm/pip/cargo, docker, …; plain local
-  commands are skipped to keep the log small), WebFetch URLs, WebSearch
-  queries, and tools whose name suggests fetching or browsing
+  reach the network (a URL; tools such as curl, wget, ssh, scp, rsync, nc,
+  socat, nmap, aria2c, gh, docker, also by path or as `.exe`; PowerShell's
+  Invoke-WebRequest/Invoke-RestMethod/iwr/irm/BITS/WebClient;
+  `/dev/tcp`; git push/pull/fetch/clone; package installs, publishes and
+  views; `go get`; python/node/perl/ruby/deno one-liners that use
+  sockets or HTTP; plain local commands and script runs such as `npm test`
+  or `pnpm run build` are skipped to keep the log small); WebFetch URLs;
+  WebSearch queries; and tools whose name suggests fetching or browsing
   (`*navigate*`, `*fetch*`, `*download*`, …) or whose input has a URL,
   with that URL. `decision: "observed"`: this is what the agent requested,
   not proof of traffic. One record per tool call.

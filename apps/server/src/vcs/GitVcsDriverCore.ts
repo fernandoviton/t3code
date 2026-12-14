@@ -1393,7 +1393,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     });
   });
 
-  // Resolves the remote's URL with `ls-remote --get-url`, which stays local; never fails the command.
+  // Resolves the remote's URL with `ls-remote --get-url`, which stays local; never fails.
   const auditGitRemote = (operation: GitRemoteOperation, cwd: string) =>
     (operation.remote !== undefined && isRemoteLocation(operation.remote)
       ? Effect.succeed<string | undefined>(operation.remote)
@@ -1422,7 +1422,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const executeRaw: GitVcsDriver.GitVcsDriver["Service"]["execute"] = Effect.fnUntraced(
     function* (input) {
       const remoteOperation = gitRemoteOperation(input.args);
-      if (remoteOperation !== undefined) yield* auditGitRemote(remoteOperation, input.cwd);
+      // Alongside the command, so resolving the URL never delays it.
+      if (remoteOperation !== undefined) {
+        yield* Effect.forkDetach(auditGitRemote(remoteOperation, input.cwd));
+      }
       const commandInput = {
         ...input,
         args: [...input.args],

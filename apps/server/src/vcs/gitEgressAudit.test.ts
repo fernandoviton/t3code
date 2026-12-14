@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { gitRemoteOperation, gitRemoteEgressEvent } from "./gitEgressAudit.ts";
+import { gitRemoteEgressEvent, gitRemoteOperation, isRemoteLocation } from "./gitEgressAudit.ts";
 
 describe("gitRemoteOperation", () => {
   it.each([
@@ -80,5 +80,19 @@ describe("gitRemoteEgressEvent", () => {
       command: "git pull",
       cwd: "/repo",
     });
+  });
+});
+
+describe("Windows paths", () => {
+  it("treats a drive path as a local location, not an scp-style host", () => {
+    expect(isRemoteLocation("C:\\repo\\x.git")).toBe(true);
+    expect(isRemoteLocation("D:/repos/x.git")).toBe(true);
+    const event = gitRemoteEgressEvent({
+      operation: { subcommand: "fetch", remote: "origin" },
+      remoteUrl: "C:\\repo\\x.git",
+      cwd: "C:\\work",
+    });
+    expect(event).not.toHaveProperty("host");
+    expect(event).not.toHaveProperty("scheme");
   });
 });
