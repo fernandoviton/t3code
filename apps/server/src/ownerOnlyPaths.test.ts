@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { deriveServerPaths, ensureServerDirectories } from "./config.ts";
-import { createOwnerOnlyFile } from "./ownerOnlyPaths.ts";
+import { createOwnerOnlyFile, restrictToOwner } from "./ownerOnlyPaths.ts";
 
 const windowsHost = HostProcess.Platform.defaultValue() === "win32";
 const mode = (path: string) => NodeFS.statSync(path).mode & 0o777;
@@ -68,5 +68,26 @@ it.layer(NodeServices.layer)("owner-only server paths", (it) => {
         yield* createOwnerOnlyFile(dbPath);
         assert.strictEqual(NodeFS.readFileSync(dbPath, "utf8"), "existing");
       }).pipe(Effect.scoped),
+  );
+
+  it.effect.skipIf(windowsHost)("leaves symlinks and their targets alone", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-owner-only-link-" });
+      const targetFile = NodePath.join(directory, "shared.txt");
+      const targetDir = NodePath.join(directory, "shared");
+      NodeFS.writeFileSync(targetFile, "");
+      NodeFS.chmodSync(targetFile, 0o644);
+      NodeFS.mkdirSync(targetDir, { mode: 0o755 });
+      NodeFS.chmodSync(targetDir, 0o755);
+      const fileLink = NodePath.join(directory, "statev2.sqlite");
+      const dirLink = NodePath.join(directory, "logs");
+      NodeFS.symlinkSync(targetFile, fileLink);
+      NodeFS.symlinkSync(targetDir, dirLink);
+
+      yield* restrictToOwner({ directories: [dirLink], files: [fileLink] });
+      assert.strictEqual(mode(targetFile), 0o644);
+      assert.strictEqual(mode(targetDir), 0o755);
+    }).pipe(Effect.scoped),
   );
 });

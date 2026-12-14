@@ -10,8 +10,10 @@ export const restrictToOwner = Effect.fn("restrictToOwner")(function* (input: {
   // Windows has no POSIX modes; its user-profile ACLs already keep these private.
   if ((yield* HostProcess.Platform) === "win32") return;
   const fs = yield* FileSystem.FileSystem;
+  // chmod follows symlinks; a link here may point at a file that is not ours to change.
   const restrict = (path: string, mode: number) =>
-    fs.chmod(path, mode).pipe(
+    fs.lstat(path).pipe(
+      Effect.flatMap((info) => (info.type === "SymbolicLink" ? Effect.void : fs.chmod(path, mode))),
       Effect.catchIf(
         (error) => error.reason._tag === "NotFound",
         () => Effect.void,
