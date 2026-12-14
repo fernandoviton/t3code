@@ -7,6 +7,7 @@ import * as NodeDnsPromises from "node:dns/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
+import { installEgressGuard } from "../egressGuard.ts";
 import { publicProxy } from "./publicProxy.ts";
 
 const OWN_PUBLIC_IPV4 = "198.51.100.7";
@@ -157,6 +158,33 @@ describe("publicProxy", () => {
         expect(code).toBe(2);
       }
     }),
+  );
+
+  it.effect("refuses hosts the egress guard does not allow, before resolving them", () =>
+    Effect.gen(function* () {
+      const warnings: Array<string> = [];
+      yield* Effect.acquireRelease(
+        Effect.sync(() => installEgressGuard({ env: {}, warn: (line) => warnings.push(line) })),
+        (guard) => Effect.sync(() => guard?.uninstall()),
+      );
+      const { port, fakeIpHosts } = yield* publicProxy;
+      for (const target of [
+        ipv4Target("93.184.215.14", 443),
+        domainTarget("cdn.fake-ip.test", 443),
+        domainTarget("evil.example", 443),
+      ]) {
+        const { code, socket } = yield* connectThrough(port, target);
+        socket.destroy();
+        expect(code).toBe(2);
+      }
+      // A DNS lookup would have recorded the fake-IP name.
+      expect(fakeIpHosts.size).toBe(0);
+      expect(warnings.map((line) => line.split(";")[0])).toEqual([
+        "[egress-guard] refused outbound request to 93.184.215.14",
+        "[egress-guard] refused outbound request to cdn.fake-ip.test",
+        "[egress-guard] refused outbound request to evil.example",
+      ]);
+    }).pipe(Effect.scoped),
   );
 
   it.effect("closes every connection when its scope closes", () =>

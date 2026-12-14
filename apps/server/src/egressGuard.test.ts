@@ -10,6 +10,7 @@ import {
   DEFAULT_EGRESS_ALLOW,
   EGRESS_DENIED_CODE,
   type InstalledEgressGuard,
+  egressRefusal,
   installEgressGuard,
   makeEgressPolicy,
   normalizeHost,
@@ -37,8 +38,11 @@ describe("egress policy", () => {
     "100.127.255.254",
     "fd7a:115c:a1e0::1",
     "[fd7a:115c:a1e0:ab12::5]",
-    "my-box.tail1234.ts.net",
+    "my-box.taila62f6c.ts.net",
     "github.com",
+    "github-production-user-asset-6210df.s3.amazonaws.com",
+    "github-production-repository-file-5c1aeb.s3.amazonaws.com",
+    "github-cloud.s3.amazonaws.com",
     "api.github.com",
     "codeload.github.com",
     "raw.githubusercontent.com",
@@ -59,6 +63,10 @@ describe("egress policy", () => {
     "githubusercontent.com",
     "evilts.net",
     "ts.net",
+    "my-box.tail1234.ts.net",
+    "taila62f6c.ts.net.evil.com",
+    "s3.amazonaws.com",
+    "evil-bucket.s3.amazonaws.com",
     "example.com",
     "sub.extra.test",
     "registry.npmjs.org",
@@ -217,6 +225,17 @@ describe("installEgressGuard", () => {
     expect(guard).toBeUndefined();
     const error = await fetch("http://blocked.invalid/").catch((cause: unknown) => cause);
     expect(denialOf(error)).not.toBe(EGRESS_DENIED_CODE);
+  });
+
+  it("exposes the installed policy for raw socket callers", () => {
+    expect(egressRefusal("evil.invalid")).toBeUndefined();
+    install();
+    expect(egressRefusal("api.anthropic.com")).toBeUndefined();
+    expect(egressRefusal("Evil.invalid")?.message).toContain("evil.invalid");
+    expect(warnings).toHaveLength(1);
+    guard?.uninstall();
+    guard = undefined;
+    expect(egressRefusal("evil.invalid")).toBeUndefined();
   });
 
   it("restores the original functions on uninstall", () => {

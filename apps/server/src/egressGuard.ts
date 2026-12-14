@@ -17,11 +17,16 @@ export const DEFAULT_EGRESS_ALLOW: ReadonlyArray<string> = [
   "api.anthropic.com",
   "localhost",
   "*.localhost",
-  "*.ts.net",
+  // Our tailnet only: other tailnets' Funnel hosts are public.
+  "*.taila62f6c.ts.net",
   "github.com",
   "api.github.com",
   "codeload.github.com",
   "*.githubusercontent.com",
+  // GitHub media redirects to these buckets.
+  "github-production-user-asset-6210df.s3.amazonaws.com",
+  "github-production-repository-file-5c1aeb.s3.amazonaws.com",
+  "github-cloud.s3.amazonaws.com",
   "127.0.0.0/8",
   "::1/128",
   "0.0.0.0/32",
@@ -140,6 +145,13 @@ const DISPATCHER_SLOTS = [
   Symbol.for("undici.globalDispatcher.2"),
 ];
 
+let activeDeny: ((host: string) => EgressDeniedError | undefined) | undefined;
+
+/** For raw socket callers: the refusal the installed guard gives `host`, or undefined when allowed or unguarded. */
+export function egressRefusal(host: string): Error | undefined {
+  return activeDeny?.(host);
+}
+
 export interface InstallEgressGuardOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly warn?: (message: string) => void;
@@ -218,9 +230,12 @@ export function installEgressGuard(
   }
   NodeModule.syncBuiltinESMExports();
 
+  activeDeny = (host) => (policy.isAllowed(host) ? undefined : deny(host));
+
   return {
     policy,
     uninstall: () => {
+      activeDeny = undefined;
       for (const restore of restores.reverse()) restore();
       NodeModule.syncBuiltinESMExports();
     },

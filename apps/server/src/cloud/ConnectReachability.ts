@@ -22,6 +22,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { egressRefusal } from "../egressGuard.ts";
 import { CLOUD_ENDPOINT_RUNTIME_CONFIG } from "./config.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
 
@@ -232,6 +233,7 @@ const DnsJsonAnswer = Schema.Struct({ Status: Schema.Number });
 
 const canOpenTcp = (host: string, port: number) =>
   Effect.callback<boolean>((resume) => {
+    if (egressRefusal(host)) return resume(Effect.succeed(false));
     const socket = NodeNet.connect({ host, port });
     const finish = (connected: boolean) => {
       socket.destroy();

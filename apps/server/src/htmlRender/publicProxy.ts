@@ -5,6 +5,8 @@ import * as NodeOS from "node:os";
 
 import * as Effect from "effect/Effect";
 
+import { egressRefusal } from "../egressGuard.ts";
+
 const LOCAL_ADDRESSES = new NodeNet.BlockList();
 for (const [network, prefix] of [
   ["0.0.0.0", 8],
@@ -164,6 +166,8 @@ export const publicProxy = Effect.acquireRelease(
         if (request === undefined || request.command !== 1 || request.port === 0) {
           return refuse(client, 7);
         }
+        // Rendered HTML must not reach hosts the server itself may not.
+        if (egressRefusal(request.host)) return refuse(client, 2);
         const early: Array<Buffer> = [request.rest];
         let earlyBytes = request.rest.length;
         const holdEarly = (chunk: Buffer) => {

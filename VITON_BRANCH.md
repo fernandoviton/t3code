@@ -117,33 +117,68 @@ The server and web app make no background requests to third parties:
   Codex/Antigravity installs, so "update available" never shows. The
   "Provider update checks" setting stays in the schema for stock clients.
 - No ACP Registry index download; only an index already cached is used.
-- Provider event logs (raw prompts and file contents) keep about a day,
-  64 MiB at most.
+- Provider event logs (raw prompts and file contents) keep roughly a day
+  and roughly 64 MiB; files still being written are not deleted, so both
+  limits are approximate.
 - The state dir, attachments and log dirs are 0700 and `statev2.sqlite`
   (with `-wal`/`-shm`) 0600, tightened on every start (POSIX only).
 
 ### Egress guard
 
 The server refuses its own outbound HTTP(S) and WebSocket requests unless
-the target host is allowed (`apps/server/src/egressGuard.ts`, installed in
-`binMain.ts` before anything else loads). Allowed by default:
-`api.anthropic.com`; loopback (`localhost`, `*.localhost`, 127.0.0.0/8,
-`::1`); the tailnet (100.64.0.0/10, fd7a:115c:a1e0::/48, `*.ts.net`); and
-GitHub (`github.com`, `api.github.com`, `codeload.github.com`,
-`*.githubusercontent.com`). A refused request fails at once with
-`T3CODE_EGRESS_DENIED`, and the first refusal per host is logged as a
-warning naming the env var below.
+the target host is allowed (`apps/server/src/egressGuard.ts`). `binMain.ts`
+installs it right after importing `outboundHttp.ts`, before the rest of the
+server loads. The `acp-mcp-bridge` and `acp-mcp-call` subcommands skip it on
+purpose: they only call this server over loopback and run once per tool call.
+
+Allowed by default:
+
+- `api.anthropic.com`
+- loopback: `localhost`, `*.localhost`, 127.0.0.0/8, `::1`
+- our tailnet: `*.taila62f6c.ts.net`, 100.64.0.0/10, fd7a:115c:a1e0::/48
+  (not every `*.ts.net`: other tailnets' Funnel hosts are public)
+- GitHub: `github.com`, `api.github.com`, `codeload.github.com`,
+  `*.githubusercontent.com`, and the media buckets it redirects to
+  (`github-production-user-asset-6210df.s3.amazonaws.com`,
+  `github-production-repository-file-5c1aeb.s3.amazonaws.com`,
+  `github-cloud.s3.amazonaws.com`)
+
+A refused request fails at once with `T3CODE_EGRESS_DENIED`, and the first
+refusal per host is logged as a warning naming the env var below.
 
 - `T3CODE_EGRESS_ALLOW=host1,*.example.com,192.168.1.0/24` adds hosts
   (exact, `*.` suffix, IP or CIDR) without a rebuild.
 - `T3CODE_EGRESS_GUARD=off` turns the guard off (escape hatch).
 
-It covers global `fetch` (and so Effect's FetchHttpClient), Node's
-`WebSocket`, npm undici, and `http`/`https.request`/`get`. With a proxy
-(`HTTPS_PROXY` + `NODE_USE_ENV_PROXY`) it checks the target host, not the
-proxy. Not covered: raw `net`/`tls` sockets, a fetch given its own
-`dispatcher`, and child processes (Claude CLI, git, provider CLIs). The Electron
-main process isn't guarded; the server it embeds is.
+Covered: global `fetch` (and so Effect's FetchHttpClient), Node's
+`WebSocket`, npm undici, `http`/`https.request`/`get`, the HTML-render
+SOCKS proxy that headless Chrome goes through (a rendered
+`<img src="https://…">` reaches only allowed public hosts), and the T3
+Connect edge TCP test. With a proxy (`HTTPS_PROXY` + `NODE_USE_ENV_PROXY`)
+it checks the target host, not the proxy.
+
+Known paths that bypass it:
+
+- Child processes, which are separate programs: the Claude CLI, git,
+  provider CLIs, `npm view` in `cloud/npmRelease.ts`, and the Preview
+  browser (Chrome) navigating to URLs.
+- Raw sockets: the cloud metadata probe to 169.254.169.254
+  (`environment/DirectEndpoints.ts`, link-local) and local-only sockets
+  (port probes, SSH tunnels, the desktop and Codex token IPC sockets).
+- A fetch given its own `dispatcher`, or a global dispatcher replaced after
+  startup (nothing does either today).
+- The web app's own requests run in the browser, not the server: Open VSX
+  theme search and Codex-supplied favicon URLs in the work log.
+- The Electron main process; the server it embeds is guarded.
+
+Refused by it now (add the host to `T3CODE_EGRESS_ALLOW` to use one):
+
+- Headless Chrome download for previews and HTML render
+  (`storage.googleapis.com`).
+- Local speech model download (`huggingface.co`).
+- T3 Connect relay and tunnel checks (not configured in this build).
+- Cloud speech providers, Linear, Codex ChatGPT sign-in, and other
+  third-party APIs.
 
 ### Sidebar usage rings
 

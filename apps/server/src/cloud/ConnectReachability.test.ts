@@ -18,6 +18,7 @@ import { ChildProcessSpawner } from "effect/process";
 import { vi } from "vite-plus/test";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { installEgressGuard } from "../egressGuard.ts";
 import * as ConnectReachability from "./ConnectReachability.ts";
 import { classifyReachability, type ReachabilityFacts } from "./ConnectReachability.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
@@ -220,6 +221,25 @@ describe("ConnectReachability stale connector recovery", () => {
         expect(yield* Queue.take(restarts)).toBe(connected.pid);
       }).pipe(Effect.provide(layer));
     }),
+  );
+
+  it.effect("skips the edge TCP test for hosts the egress guard refuses", () =>
+    Effect.gen(function* () {
+      using connect = mockEdgeConnect();
+      yield* Effect.acquireRelease(
+        Effect.sync(() => installEgressGuard({ env: {}, warn: () => {} })),
+        (guard) => Effect.sync(() => guard?.uninstall()),
+      );
+      const layer = reachabilityLayer(
+        Effect.succeed({ status: 530, body: { cloudflareError: 1033 } }),
+        () => Effect.succeed(false),
+      );
+      yield* Effect.gen(function* () {
+        const reachability = yield* ConnectReachability.ConnectReachability;
+        yield* reachability.check;
+        expect(connect).not.toHaveBeenCalled();
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.scoped),
   );
 
   it.effect("starts a new streak after a healthy check that a newer check overtook", () =>
