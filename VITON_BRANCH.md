@@ -1,47 +1,42 @@
 # `viton` branch
 
-Our long-lived branch of T3 Code. It is based on the latest **stable
-release** of upstream (`pingdotgg/t3code`) and carries our own features on
-top. Commit straight to `viton`; no PRs.
+Fernando's private fork of T3 Code. **It is fully forked from upstream
+(`pingdotgg/t3code`) as of 2026-12-13: we no longer merge upstream
+releases.** Commit straight to `viton`; no PRs.
 
-**Current base: `v0.1.13`.**
+**Last upstream base: `v0.1.13`.**
 
 Remotes:
 
-- `origin`: upstream `pingdotgg/t3code`. Fetch release tags from here; never push.
 - `fork`: our fork `fernandoviton/t3code`. `viton` tracks `fork/viton`, so
   push after every commit.
-
-Never base on or merge upstream `main`: it runs ahead of releases with
-unreleased work. Upstream has no release branch; stable releases are the
-plain `vX.Y.Z` tags. Ignore the `-nightly.*` and `-preview.*` tags.
+- `origin`: upstream `pingdotgg/t3code`, kept only for reference. Read it or
+  cherry-pick a specific fix by hand when one is worth having; never merge
+  it wholesale and never push to it.
 
 ## Ground rules
 
-- Keep each feature in **new files** where possible, with the smallest
-  possible edits to upstream files. That keeps release syncs cheap.
-- List every upstream file a feature touches in the table below, so a merge
-  conflict points straight at the feature that caused it.
-- Every feature ships with a unit test for its logic and passes
-  `vp fmt`, `vp lint`, and `corepack pnpm exec effect-tsgo tsrs --noEmit` in
-  the app it touches.
+- Upstream files are ours now. Edit them freely, and **remove** code we
+  don't want rather than gating it. Keep each diff clean and focused.
+- When removing behavior, update the tests that covered it: delete them or
+  flip them to assert the new behavior.
+- The server and web app make no outbound internet traffic except
+  Anthropic's API (through the Claude Code CLI) and our git remotes. Don't
+  add features that phone home.
+- Every change ships with a unit test for its logic and passes
+  `vp run check:changed` (with `PATH="$PWD/node_modules/.bin:$PATH"`).
+- Don't change client-facing RPC/WebSocket methods or schemas: Fernando
+  still uses the stock App Store iOS app and app.t3.codes against this
+  server. If an RPC returned data we no longer fetch, keep it and return
+  empty data in the same shape.
 
-## Moving to a new release
+## Versioning
 
-When upstream tags a new stable release, merge that tag. Merge rather than
-rebase because the branch is shared and never force-pushed:
-
-```bash
-cd ~/src/t3code
-git fetch origin --tags
-git tag -l 'v*' | grep -vE 'nightly|preview' | sort -V | tail -1   # newest stable
-git merge vX.Y.Z               # resolve conflicts using the table below
-corepack pnpm install --frozen-lockfile
-(cd apps/web && corepack pnpm exec vp test run --project unit src/components/sidebar)
-(cd apps/web && corepack pnpm exec effect-tsgo tsrs --noEmit)
-git push fork viton
-git push fork vX.Y.Z           # the Windows build names itself after this tag
-```
+`~/src/build-t3code.sh viton` stamps the build as
+`<latest v* release tag>+viton.<short sha>` (so `0.1.13+viton.<sha>` until a
+new `v*` tag is added to the fork). The Windows workflow uses the same base
+tag. Since we no longer merge releases, the base stays at `v0.1.13` unless we
+tag our own.
 
 ## Trying a change
 
@@ -66,9 +61,9 @@ systemctl --user restart t3code    # run yourself: it drops sessions hosted by t
 ```
 
 The build stamps the version only for the build and restores the files after.
-`~/src/build-t3code.sh <tag>` still checks out a release tag with
+`~/src/build-t3code.sh <tag>` checks out a release tag with
 `git reset --hard`, so it **leaves `viton`**. Use it only to roll back to plain
-upstream. Update "Current base" above after each release merge.
+upstream as a last resort.
 
 ## Windows installer
 
@@ -92,6 +87,10 @@ git tag "$tag" && git push fork "$tag"
   available. Direct connections to a server work.
 
 ## Features
+
+A historical record of what the fork has added or removed. The "upstream
+files touched" column was for resolving release-merge conflicts, which we no
+longer do, so it doesn't need to be kept up to date for new rows.
 
 Mobile features waiting for our own iOS build are listed in
 [VITON_MOBILE_BACKLOG.md](VITON_MOBILE_BACKLOG.md).

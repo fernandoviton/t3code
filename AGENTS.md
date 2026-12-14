@@ -4,6 +4,10 @@ T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provid
 
 You can think of T3 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.
 
+## This fork (`viton`)
+
+This checkout is Fernando's private fork, fully disconnected from upstream. Read [VITON_BRANCH.md](VITON_BRANCH.md) first; it overrides anything below that assumes upstream's workflow. In short: commit to `viton` and push to `fork`; never push, merge from, or open PRs against `origin` (upstream, kept only for reference); edit upstream files freely and remove unwanted code rather than gating it; add no outbound network calls beyond the provider CLIs and our git remotes.
+
 ## What makes T3 Code special?
 
 We have over 500,000 users who love T3 Code. It's important we maintain the things they love as we continue to iterate on the product. Here's a brief list of the things we can never compromise on.
@@ -89,7 +93,7 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 ## Pull requests
 
 - Never make a PR unless the developer explicitly asks you to do so.
-- `origin` is not always GitHub. Check `git remote get-url origin` before your first forge command and use that forge's CLI and skill. See [Forge mirror](docs/operations/00_development.md#forge-mirror-optional).
+- In this fork `origin` is upstream and read-only: forge commands target `fork` (`fernandoviton/t3code`), and there are no PRs (see [VITON_BRANCH.md](VITON_BRANCH.md)).
 - Conventional commit titles, plain language: `fix(web): new threads no longer spike CPU`.
 - Body: the problem in a sentence or two, then how you fixed it. End with the model and harness that did the work.
 - UI changes need before/after images; motion or timing needs a short video. Upload PR evidence to GitHub—never commit PR-only screenshots or assets.
