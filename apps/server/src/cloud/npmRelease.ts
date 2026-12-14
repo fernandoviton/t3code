@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient } from "effect/http";
 
+import { recordEgress } from "../egressAudit.ts";
 import * as ProcessRunner from "../processRunner.ts";
 
 const Version = Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/));
@@ -82,12 +83,21 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
       // Without npm there is no configured registry to honor, so use the public one.
       const npmPath = yield* resolveCommandPath("npm");
       if (npmPath === null) return yield* lookupPublic(spec);
+      // Named fields keep the output small; the full package document grows with every release.
+      const args = ["view", "--global", "--json", `t3@${spec}`, "version", "t3code"];
+      yield* Effect.sync(() =>
+        recordEgress({
+          source: "child-process",
+          decision: "observed",
+          tool: "npm view",
+          command: `npm ${args.join(" ")}`,
+        }),
+      );
       const output = yield* npmPermits
         .withPermits(1)(
           runner.run({
             command: npmPath,
-            // Named fields keep the output small; the full package document grows with every release.
-            args: ["view", "--global", "--json", `t3@${spec}`, "version", "t3code"],
+            args,
             timeout: Duration.seconds(15),
             maxOutputBytes: 256 * 1024,
           }),

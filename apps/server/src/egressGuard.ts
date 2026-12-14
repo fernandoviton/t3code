@@ -7,6 +7,8 @@ import * as NodeNet from "node:net";
 // Not covered: raw net/tls sockets, a fetch given its own dispatcher, a global dispatcher replaced
 // after install, and child processes (provider CLIs, git).
 
+import { normalizeHost, recordEgress } from "./egressAudit.ts";
+
 const requireBuiltin = NodeModule.createRequire(import.meta.url);
 
 const EGRESS_ALLOW_ENV = "T3CODE_EGRESS_ALLOW";
@@ -46,15 +48,6 @@ class EgressDeniedError extends Error {
     this.name = "EgressDeniedError";
     this.host = host;
   }
-}
-
-/** Lowercases and strips IPv6 brackets, a trailing dot, and an IPv4-mapped IPv6 prefix. */
-export function normalizeHost(host: string): string {
-  let normalized = host.trim().toLowerCase();
-  if (normalized.startsWith("[") && normalized.endsWith("]")) normalized = normalized.slice(1, -1);
-  if (normalized.endsWith(".")) normalized = normalized.slice(0, -1);
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(normalized);
-  return mapped ? mapped[1]! : normalized;
 }
 
 export interface EgressPolicy {
@@ -105,6 +98,9 @@ type RequestOptions = {
   readonly hostname?: unknown;
   readonly host?: unknown;
   readonly socketPath?: unknown;
+  readonly port?: unknown;
+  readonly path?: unknown;
+  readonly method?: unknown;
 };
 
 /** The host an `http(s).request(url?, options?, callback?)` call connects to, or undefined for a unix socket. */
@@ -120,6 +116,25 @@ export function requestTargetHost(args: RequestArgs): string | undefined {
   return url ? url.hostname : "localhost";
 }
 
+/** The method and URL an `http(s).request` call asks for, for the audit log. */
+function requestTarget(args: RequestArgs, scheme: string, host: string) {
+  const [first, second] = args;
+  const url = typeof first === "string" || first instanceof URL ? new URL(first) : undefined;
+  const raw = (url ? second : first) as RequestOptions | undefined;
+  const options = raw && typeof raw === "object" ? raw : {};
+  const port =
+    typeof options.port === "number" || typeof options.port === "string"
+      ? String(options.port)
+      : url?.port || "";
+  const path =
+    typeof options.path === "string" ? options.path : url ? `${url.pathname}${url.search}` : "/";
+  const bracketed = NodeNet.isIPv6(normalizeHost(host)) ? `[${normalizeHost(host)}]` : host;
+  return {
+    method: typeof options.method === "string" ? options.method : "GET",
+    url: `${scheme}://${bracketed}${port === "" ? "" : `:${port}`}${path.startsWith("/") ? path : `/${path}`}`,
+  };
+}
+
 function originHost(origin: unknown): string | undefined {
   if (origin === undefined || origin === null) return undefined;
   try {
@@ -129,7 +144,10 @@ function originHost(origin: unknown): string | undefined {
   }
 }
 
-type Dispatch = (options: { readonly origin?: unknown }, handler: unknown) => boolean;
+type Dispatch = (
+  options: { readonly origin?: unknown; readonly path?: unknown; readonly method?: unknown },
+  handler: unknown,
+) => boolean;
 type ComposableDispatcher = {
   readonly dispatch: Dispatch;
   readonly compose: (interceptor: (dispatch: Dispatch) => Dispatch) => ComposableDispatcher;
@@ -199,8 +217,19 @@ export function installEgressGuard(
     if (!base || typeof base.compose !== "function") continue;
     globals[slot] = base.compose((dispatch) => (dispatchOptions, handler) => {
       const host = originHost(dispatchOptions.origin);
+      const allowed = host === undefined || policy.isAllowed(host);
+      if (host !== undefined) {
+        const origin = String(dispatchOptions.origin).replace(/\/$/, "");
+        const path = typeof dispatchOptions.path === "string" ? dispatchOptions.path : "/";
+        recordEgress({
+          source: "guard",
+          decision: allowed ? "allowed" : "refused",
+          url: `${origin}${path}`,
+          method: typeof dispatchOptions.method === "string" ? dispatchOptions.method : "GET",
+        });
+      }
       // A thrown error rejects fetch and fails a WebSocket handshake immediately.
-      if (host !== undefined && !policy.isAllowed(host)) throw deny(host);
+      if (host !== undefined && !allowed) throw deny(host);
       return dispatch(dispatchOptions, handler);
     });
     restores.push(() => {
@@ -208,13 +237,25 @@ export function installEgressGuard(
     });
   }
 
-  for (const name of ["node:http", "node:https"]) {
+  for (const [name, scheme] of [
+    ["node:http", "http"],
+    ["node:https", "https"],
+  ] as const) {
     const module = requireBuiltin(name) as HttpModule;
     const originalRequest = module.request;
     const originalGet = module.get;
     const request = function (this: unknown, ...args: Array<unknown>) {
       const host = requestTargetHost(args);
-      if (host === undefined || policy.isAllowed(host)) return originalRequest.apply(this, args);
+      if (host === undefined) return originalRequest.apply(this, args);
+      const allowed = policy.isAllowed(host);
+      try {
+        recordEgress({
+          source: "guard",
+          decision: allowed ? "allowed" : "refused",
+          ...requestTarget(args, scheme, host),
+        });
+      } catch {}
+      if (allowed) return originalRequest.apply(this, args);
       return refusedRequest(originalRequest, args, deny(host));
     };
     module.request = request;

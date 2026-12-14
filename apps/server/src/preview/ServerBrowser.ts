@@ -85,6 +85,7 @@ import type {
 
 import { PENDING_ATTACHMENT_THREAD_SEGMENT } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
+import { previewRequestEgressEvent, recordEgress } from "../egressAudit.ts";
 import { resolveRootCliCommand } from "../cli/invocation.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
@@ -1373,6 +1374,16 @@ const make = Effect.gen(function* () {
     }) => appLinkUrl(request.url()) === null && isMainFrameNavigation(request);
     const navigationGenerations = new WeakMap<object, number>();
     page.on("request", (request) => {
+      // The audit must never break navigation tracking below.
+      try {
+        const audit = previewRequestEgressEvent({
+          url: request.url(),
+          method: request.method(),
+          threadId: tab.threadId,
+          navigation: isMainNavigation(request),
+        });
+        if (audit) recordEgress(audit);
+      } catch {}
       if (appLinkUrl(request.url()) !== null && isMainFrameNavigation(request)) {
         // A redirect into an app link ends the navigation that led there.
         const redirectedFrom = request.redirectedFrom();

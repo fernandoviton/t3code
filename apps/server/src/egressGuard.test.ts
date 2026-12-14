@@ -6,6 +6,16 @@ import type * as NodeNet from "node:net";
 import * as Undici from "undici";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
+import {
+  configureEgressAudit,
+  flushEgressAudit,
+  normalizeHost,
+  resetEgressAudit,
+} from "./egressAudit.ts";
 import {
   DEFAULT_EGRESS_ALLOW,
   EGRESS_DENIED_CODE,
@@ -13,7 +23,6 @@ import {
   egressRefusal,
   installEgressGuard,
   makeEgressPolicy,
-  normalizeHost,
   parseEgressAllowEnv,
   requestTargetHost,
 } from "./egressGuard.ts";
@@ -236,6 +245,77 @@ describe("installEgressGuard", () => {
     guard?.uninstall();
     guard = undefined;
     expect(egressRefusal("evil.invalid")).toBeUndefined();
+  });
+
+  it("records allowed and refused requests in the audit log", async () => {
+    const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-egress-guard-audit-"));
+    try {
+      resetEgressAudit();
+      configureEgressAudit({ directory, env: {}, warn: () => {} });
+      Undici.setGlobalDispatcher(
+        new Undici.EnvHttpProxyAgent({ httpProxy: `http://127.0.0.1:${port}` }),
+      );
+      install();
+      await (await fetch("http://api.anthropic.com/v1/ping?beta=1", { method: "POST" })).text();
+      await fetch("http://blocked.invalid/a").catch(() => undefined);
+      await fetch("http://blocked.invalid/b").catch(() => undefined);
+      await new Promise((resolve) => {
+        NodeHttps.get("https://8.8.8.8/dns-query?name=x").on("error", resolve);
+      });
+      await (await fetch(`http://127.0.0.1:${port}/local`)).text();
+      await flushEgressAudit();
+      const [file] = NodeFS.readdirSync(directory);
+      const records = NodeFS.readFileSync(NodePath.join(directory, file!), "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+      expect(records.map(({ time: _time, ...rest }) => rest)).toEqual([
+        {
+          source: "guard",
+          decision: "allowed",
+          scheme: "http",
+          host: "api.anthropic.com",
+          port: 80,
+          method: "POST",
+          path: "/v1/ping",
+          query: "beta=1",
+          queryLength: 6,
+        },
+        {
+          source: "guard",
+          decision: "refused",
+          scheme: "http",
+          host: "blocked.invalid",
+          port: 80,
+          method: "GET",
+          path: "/a",
+        },
+        {
+          source: "guard",
+          decision: "refused",
+          scheme: "http",
+          host: "blocked.invalid",
+          port: 80,
+          method: "GET",
+          path: "/b",
+        },
+        {
+          source: "guard",
+          decision: "refused",
+          scheme: "https",
+          host: "8.8.8.8",
+          port: 443,
+          method: "GET",
+          path: "/dns-query",
+          query: "name=x",
+          queryLength: 6,
+        },
+      ]);
+      expect(warnings).toHaveLength(2);
+    } finally {
+      resetEgressAudit();
+      NodeFS.rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("restores the original functions on uninstall", () => {

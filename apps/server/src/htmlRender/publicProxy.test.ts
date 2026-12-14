@@ -7,6 +7,10 @@ import * as NodeDnsPromises from "node:dns/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
+import { configureEgressAudit, flushEgressAudit, resetEgressAudit } from "../egressAudit.ts";
 import { installEgressGuard } from "../egressGuard.ts";
 import { publicProxy } from "./publicProxy.ts";
 
@@ -183,6 +187,73 @@ describe("publicProxy", () => {
         "[egress-guard] refused outbound request to 93.184.215.14",
         "[egress-guard] refused outbound request to cdn.fake-ip.test",
         "[egress-guard] refused outbound request to evil.example",
+      ]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("records every CONNECT in the egress audit log", () =>
+    Effect.gen(function* () {
+      const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-proxy-audit-"));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          resetEgressAudit();
+          NodeFS.rmSync(directory, { recursive: true, force: true });
+        }),
+      );
+      resetEgressAudit();
+      configureEgressAudit({ directory, env: {}, warn: () => {} });
+      yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          installEgressGuard({ env: { T3CODE_EGRESS_ALLOW: "192.0.2.1" }, warn: () => {} }),
+        ),
+        (guard) => Effect.sync(() => guard?.uninstall()),
+      );
+      const { port } = yield* publicProxy;
+      for (const target of [domainTarget("evil.example", 443), ipv4Target("127.0.0.1", 80)]) {
+        const { code, socket } = yield* connectThrough(port, target);
+        socket.destroy();
+        expect(code).toBe(2);
+      }
+      // TEST-NET-1 never answers, so this CONNECT stays pending; it is recorded when it starts.
+      const pending = NodeNet.connect(port, "127.0.0.1", () => {
+        pending.write(Buffer.from([5, 1, 0]));
+        pending.write(Buffer.concat([Buffer.from([5, 1, 0]), ipv4Target("192.0.2.1", 443)]));
+      });
+      pending.on("error", () => {});
+      const recorded = async () => {
+        await flushEgressAudit();
+        const [file] = NodeFS.readdirSync(directory);
+        return (
+          file !== undefined &&
+          NodeFS.readFileSync(NodePath.join(directory, file), "utf8").includes("192.0.2.1")
+        );
+      };
+      yield* Effect.promise(() => expect.poll(recorded).toBe(true));
+      pending.destroy();
+      const [file] = NodeFS.readdirSync(directory);
+      const records = NodeFS.readFileSync(NodePath.join(directory, file!), "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => {
+          const { time: _time, ...rest } = JSON.parse(line) as Record<string, unknown>;
+          return rest;
+        });
+      expect(records).toEqual([
+        {
+          source: "html-render-proxy",
+          decision: "refused",
+          host: "evil.example",
+          port: 443,
+          reason: "not allowed",
+        },
+        {
+          source: "html-render-proxy",
+          decision: "refused",
+          host: "127.0.0.1",
+          port: 80,
+          reason: "local or unresolvable address",
+        },
+        { source: "html-render-proxy", decision: "allowed", host: "192.0.2.1", port: 443 },
       ]);
     }).pipe(Effect.scoped),
   );

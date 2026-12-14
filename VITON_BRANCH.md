@@ -119,7 +119,9 @@ The server and web app make no background requests to third parties:
 - No ACP Registry index download; only an index already cached is used.
 - Provider event logs (raw prompts and file contents) keep roughly a day
   and roughly 64 MiB; files still being written are not deleted, so both
-  limits are approximate.
+  limits are approximate. The long-lived record of outbound activity is the
+  egress audit log below, which holds no prompts or file contents, only
+  short excerpts of commands and search queries.
 - The state dir, attachments and log dirs are 0700 and `statev2.sqlite`
   (with `-wal`/`-shm`) 0600, tightened on every start (POSIX only).
 
@@ -179,6 +181,78 @@ Refused by it now (add the host to `T3CODE_EGRESS_ALLOW` to use one):
 - T3 Connect relay and tunnel checks (not configured in this build).
 - Cloud speech providers, Linear, Codex ChatGPT sign-in, and other
   third-party APIs.
+
+### Egress audit log
+
+An append-only record of every outbound operation the server and its agents
+made, for looking back when something seems off.
+
+- Where: `<state dir>/logs/egress/egress-YYYY-MM-DD.ndjson` (UTC days), so
+  `~/.t3/userdata/logs/egress/` for the service and
+  `%USERPROFILE%\.t3\userdata\logs\egress\` for the Windows desktop. The
+  folder is 0700 and the files 0600.
+- Kept 365 days and about 512 MiB in total (oldest days go first; a day
+  that hits the cap drops further records). `T3CODE_EGRESS_LOG_DAYS=<n>`
+  changes the days (`0` turns the log off) and `T3CODE_EGRESS_LOG_MAX_MB=<n>`
+  the size cap.
+- Each line: `time`, `source`, `decision` (`allowed`/`refused`/`observed`),
+  `scheme`, `host`, `port`, `method`, `path`, the first 256 characters of
+  `query` plus `queryLength`, and where known `threadId`, `provider`, `tool`,
+  `command` (first 512 characters, plus `commandLength`), `search`, `cwd`,
+  `reason`. Never bodies or headers. URL credentials, auth headers,
+  token-like query values and known key prefixes (`ghp_`, `sk-ant-`, …) are
+  redacted.
+- Loopback traffic (localhost, 127.0.0.0/8, `::1`) is not egress and is left
+  out unless it was refused. Tailnet traffic is kept.
+- Writing never blocks or fails a request; a write failure warns once.
+  Records made in the instant before the server configures the log are kept
+  in memory and written once it does.
+
+Sources:
+
+- `guard`: every HTTP(S) and WebSocket request the server process makes
+  (global `fetch`, undici, `http`/`https`), allowed and refused. The
+  console warning stays once per host.
+- `html-render-proxy`: every CONNECT headless Chrome makes while rendering
+  HTML, allowed or refused (with `reason`).
+- `preview-browser`: the server-driven preview Chrome connects directly, so
+  it is observed, not guarded: each top-level navigation (`tool:
+  "navigate"`) and each page request (`tool: "request"`) Playwright reports
+  for a tab, with the tab's `threadId`. Not covered: service-worker
+  requests, which Playwright reports apart from the page.
+- `agent-tool`: what agents asked for, read from the provider-agnostic turn
+  items (Claude, Codex and the other adapters): shell commands that can
+  reach the network (a URL, or tools such as curl, wget, ssh, scp, rsync,
+  git push/pull/fetch/clone, gh, npm/pnpm/pip/cargo, docker, …; plain local
+  commands are skipped to keep the log small), WebFetch URLs, WebSearch
+  queries, and tools whose name suggests fetching or browsing
+  (`*navigate*`, `*fetch*`, `*download*`, …) or whose input has a URL,
+  with that URL. `decision: "observed"`: this is what the agent requested,
+  not proof of traffic. One record per tool call.
+- `child-process`: server-run Git remote operations (fetch, pull, push,
+  clone, ls-remote, `remote update`, `submodule update`) with the remote's
+  URL resolved locally by `git ls-remote --get-url`, and the `npm view`
+  release lookup in `cloud/npmRelease.ts`.
+
+Not covered: the connections a Bash-spawned process makes itself (only its
+command line is recorded, and only if it looks network-capable), the Claude
+CLI's and other provider CLIs' own traffic, subrequests a Playwright MCP
+browser makes beyond the navigate call, `gh` CLI calls, the web app's own
+requests in the browser, and the Electron main process.
+
+Examples (on the VM):
+
+```bash
+cd ~/.t3/userdata/logs/egress
+# Hosts other than Anthropic contacted in the last day
+jq -r 'select(.time >= (now - 86400 | todate) and .host != null and .host != "api.anthropic.com") | "\(.time) \(.source) \(.decision) \(.host) \(.path // .command // "")"' egress-*.ndjson
+# Everything the guard or proxy refused
+jq -c 'select(.decision == "refused")' egress-*.ndjson
+# Everything recorded for one thread
+jq -c --arg t "<threadId>" 'select(.threadId == $t)' egress-*.ndjson
+# Unique hosts per source, most frequent first
+jq -r '[.source, (.host // "-")] | @tsv' egress-*.ndjson | sort | uniq -c | sort -rn
+```
 
 ### Sidebar usage rings
 

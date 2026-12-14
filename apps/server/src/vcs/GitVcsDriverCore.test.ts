@@ -53,6 +53,7 @@ import {
   windowsLongPathConfigEnv,
 } from "./GitVcsDriverCore.ts";
 import { autoPullProjects } from "../serverRuntimeStartup.ts";
+import { configureEgressAudit, flushEgressAudit, resetEgressAudit } from "../egressAudit.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { gitConfigEnv } from "./VcsProcess.ts";
@@ -780,6 +781,45 @@ it.effect("reads the project's own repository when the server inherited GIT_DIR"
       assert.equal((yield* driver.statusDetailsLocal(cwd)).branch, initialBranch);
       const refs = yield* driver.listRefs({ cwd });
       assert.isFalse(refs.refs.some((ref) => ref.name === "other-repository"));
+    }),
+  ).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("records remote Git operations with the remote's URL in the egress audit log", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cwd = yield* makeTmpDir();
+      const remote = yield* makeTmpDir("git-vcs-driver-remote-");
+      const auditDir = yield* makeTmpDir("git-vcs-driver-audit-");
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          resetEgressAudit();
+          configureEgressAudit({ directory: auditDir, env: {}, warn: () => {} });
+        }),
+        () => Effect.sync(() => resetEgressAudit()),
+      );
+      yield* initRepoWithCommit(cwd);
+      yield* git(remote, ["init", "--bare"]);
+      yield* git(cwd, ["remote", "add", "origin", `file://${remote}`]);
+      yield* withGitFileProtocol(git(cwd, ["fetch", "--quiet", "--", "origin"]));
+      yield* git(cwd, ["status", "--porcelain"]);
+      yield* Effect.promise(() => flushEgressAudit());
+      const [file] = yield* fileSystem.readDirectory(auditDir);
+      const records = (yield* fileSystem.readFileString(NodePath.join(auditDir, file!)))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+      assert.lengthOf(records, 1);
+      assert.deepInclude(records[0], {
+        source: "child-process",
+        decision: "observed",
+        tool: "git fetch",
+        scheme: "file",
+        path: remote,
+        command: "git fetch origin",
+        cwd,
+      });
     }),
   ).pipe(Effect.provide(layerTest)),
 );

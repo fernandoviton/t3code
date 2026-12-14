@@ -52,6 +52,8 @@ export interface ServerDerivedPaths {
   readonly logsDir: string;
   readonly serverTracePath: string;
   readonly providerLogsDir: string;
+  /** The egress audit log: one NDJSON file per day, kept for months. */
+  readonly egressLogsDir: string;
   readonly providerEventLogPath: string;
   readonly terminalLogsDir: string;
   readonly environmentIdPath: string;
@@ -171,6 +173,7 @@ export const deriveServerPaths = Effect.fn(function* (
     logsDir,
     serverTracePath: join(logsDir, "server.trace.ndjson"),
     providerLogsDir,
+    egressLogsDir: join(logsDir, "egress"),
     providerEventLogPath: join(providerLogsDir, "events.log"),
     terminalLogsDir: join(logsDir, "terminals"),
     environmentIdPath: join(stateDir, "environment-id"),
@@ -193,6 +196,7 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
     [
       fs.makeDirectory(derivedPaths.logsDir, { recursive: true }),
       fs.makeDirectory(derivedPaths.providerLogsDir, { recursive: true }),
+      fs.makeDirectory(derivedPaths.egressLogsDir, { recursive: true }),
       fs.makeDirectory(derivedPaths.terminalLogsDir, { recursive: true }),
       fs.makeDirectory(derivedPaths.attachmentsDir, { recursive: true }),
       fs.makeDirectory(derivedPaths.worktreesDir, { recursive: true }),
@@ -211,6 +215,7 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
       derivedPaths.attachmentsDir,
       derivedPaths.logsDir,
       derivedPaths.providerLogsDir,
+      derivedPaths.egressLogsDir,
       derivedPaths.terminalLogsDir,
     ],
     files: ["", "-wal", "-shm"].map((suffix) => `${derivedPaths.dbPath}${suffix}`),

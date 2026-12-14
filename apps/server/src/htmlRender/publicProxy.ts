@@ -5,6 +5,7 @@ import * as NodeOS from "node:os";
 
 import * as Effect from "effect/Effect";
 
+import { recordEgress } from "../egressAudit.ts";
 import { egressRefusal } from "../egressGuard.ts";
 
 const LOCAL_ADDRESSES = new NodeNet.BlockList();
@@ -167,7 +168,15 @@ export const publicProxy = Effect.acquireRelease(
           return refuse(client, 7);
         }
         // Rendered HTML must not reach hosts the server itself may not.
-        if (egressRefusal(request.host)) return refuse(client, 2);
+        const audit = {
+          source: "html-render-proxy",
+          host: request.host,
+          port: request.port,
+        } as const;
+        if (egressRefusal(request.host)) {
+          recordEgress({ ...audit, decision: "refused", reason: "not allowed" });
+          return refuse(client, 2);
+        }
         const early: Array<Buffer> = [request.rest];
         let earlyBytes = request.rest.length;
         const holdEarly = (chunk: Buffer) => {
@@ -179,7 +188,15 @@ export const publicProxy = Effect.acquireRelease(
         void publicAddresses(request.host, fakeIpHosts).then((addresses) => {
           if (client.destroyed) return;
           client.off("data", holdEarly);
-          if (addresses === undefined) return refuse(client, 2);
+          if (addresses === undefined) {
+            recordEgress({
+              ...audit,
+              decision: "refused",
+              reason: "local or unresolvable address",
+            });
+            return refuse(client, 2);
+          }
+          recordEgress({ ...audit, decision: "allowed" });
           client.pause();
           // Try all checked addresses so broken IPv6 routes do not block IPv4 access.
           const upstream = track(

@@ -46,6 +46,13 @@ import { resolveSpawnCommand, runsGitWithoutConsole } from "@t3tools/shared/shel
 import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
 import { resolveProjectFileBackedSetting } from "@t3tools/shared/projectSettings";
 import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observability/Metrics.ts";
+import { recordEgress } from "../egressAudit.ts";
+import {
+  type GitRemoteOperation,
+  gitRemoteEgressEvent,
+  gitRemoteOperation,
+  isRemoteLocation,
+} from "./gitEgressAudit.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
@@ -1386,8 +1393,36 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     });
   });
 
+  // Resolves the remote's URL with `ls-remote --get-url`, which stays local; never fails the command.
+  const auditGitRemote = (operation: GitRemoteOperation, cwd: string) =>
+    (operation.remote !== undefined && isRemoteLocation(operation.remote)
+      ? Effect.succeed<string | undefined>(operation.remote)
+      : operation.subcommand.includes(" ") || operation.remote?.startsWith("-")
+        ? Effect.undefined
+        : executeRaw({
+            operation: "GitVcsDriver.egressAudit.remoteUrl",
+            cwd,
+            args: ["ls-remote", "--get-url", ...(operation.remote ? [operation.remote] : [])],
+            allowNonZeroExit: true,
+            timeoutMs: 5_000,
+          }).pipe(
+            Effect.map((result) =>
+              Number(result.exitCode) === 0 && result.stdout.trim() !== ""
+                ? result.stdout.trim()
+                : undefined,
+            ),
+          )
+    ).pipe(
+      Effect.catchCause(() => Effect.undefined),
+      Effect.flatMap((remoteUrl) =>
+        Effect.sync(() => recordEgress(gitRemoteEgressEvent({ operation, remoteUrl, cwd }))),
+      ),
+    );
+
   const executeRaw: GitVcsDriver.GitVcsDriver["Service"]["execute"] = Effect.fnUntraced(
     function* (input) {
+      const remoteOperation = gitRemoteOperation(input.args);
+      if (remoteOperation !== undefined) yield* auditGitRemote(remoteOperation, input.cwd);
       const commandInput = {
         ...input,
         args: [...input.args],

@@ -29,6 +29,7 @@ it.layer(NodeServices.layer)("owner-only server paths", (it) => {
           paths.attachmentsDir,
           paths.logsDir,
           paths.providerLogsDir,
+          paths.egressLogsDir,
           paths.terminalLogsDir,
         ]) {
           assert.strictEqual(mode(directory), 0o700, directory);

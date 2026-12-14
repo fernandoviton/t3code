@@ -13,6 +13,7 @@ import * as Result from "effect/Result";
 import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { configureEgressAudit, flushEgressAudit, resetEgressAudit } from "../egressAudit.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as NpmRelease from "./npmRelease.ts";
 
@@ -88,6 +89,35 @@ it.effect.each([
     expect(yield* service.get({ spec: fixture.spec })).toEqual(expected);
     expect(calls).toHaveLength(2);
   }),
+);
+
+it.effect("records each npm lookup in the egress audit log", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-npm-audit-" });
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        resetEgressAudit();
+        configureEgressAudit({ directory, env: {}, warn: () => {} });
+      }),
+      () => Effect.sync(() => resetEgressAudit()),
+    );
+    const service = yield* makeService(() => Effect.succeed(output(JSON.stringify(version))));
+    yield* service.get({ spec: "latest" });
+    yield* Effect.promise(() => flushEgressAudit());
+    const [file] = yield* fs.readDirectory(directory);
+    const [record] = (yield* fs.readFileString(path.join(directory, file!)))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(record).toMatchObject({
+      source: "child-process",
+      decision: "observed",
+      tool: "npm view",
+      command: "npm view --global --json t3@latest version t3code",
+    });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("treats a registry 404 as unpublished without trying another registry", () =>

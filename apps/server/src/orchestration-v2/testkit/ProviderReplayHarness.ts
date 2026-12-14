@@ -163,6 +163,7 @@ export function makeReplayServerConfig(
       serverLogPath: path.join(logsDir, "server.log"),
       serverTracePath: path.join(logsDir, "server.trace.ndjson"),
       providerLogsDir,
+      egressLogsDir: path.join(logsDir, "egress"),
       providerEventLogPath: path.join(providerLogsDir, "events.log"),
       terminalLogsDir,
       environmentIdPath: path.join(stateDir, "environment-id"),
