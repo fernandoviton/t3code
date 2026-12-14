@@ -2475,10 +2475,8 @@ export const layerWsRpc = (
         [WS_METHODS.serverRefreshProviders]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {
-            if (input.modelCatalogOnly === true) {
-              yield* providerRegistry.refreshModelCatalog;
-              return { providers: [] };
-            }
+            // The model catalog is bundled, so there is nothing to refetch.
+            if (input.modelCatalogOnly === true) return { providers: [] };
             if (input.refreshUsage && input.instanceId !== undefined && !input.refreshModels) {
               const instance = yield* providerInstances.getInstance(input.instanceId);
               yield* instance?.invalidateCaches ?? Effect.void;
