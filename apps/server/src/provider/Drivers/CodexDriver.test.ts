@@ -30,14 +30,10 @@ import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ModelManifest from "../ModelManifest.ts";
-import {
-  createProviderVersionAdvisory,
-  resolveLatestProviderVersion,
-} from "@t3tools/provider-core/server/maintenanceResolver";
+import { createProviderVersionAdvisory } from "@t3tools/provider-core/server/maintenanceResolver";
 import { codexAppServerArgs } from "../codexLaunchArgs.ts";
 import { CodexDriver } from "./CodexDriver.ts";
 import * as CodexAdapterV2 from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
@@ -90,7 +86,6 @@ const layerDeps = ServerConfig.layerTest(process.cwd(), {
       ProviderEventLoggers.NoOpProviderEventLoggers,
     ),
   ),
-  Layer.provideMerge(ProviderLatestVersions.layer),
   Layer.provideMerge(
     Layer.succeed(
       HttpClient.HttpClient,
@@ -544,84 +539,6 @@ it.layer(layerTest)("CodexDriver", (it) => {
     }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn)),
   );
 
-  // regression: #23937 `codex update` installs the native channel's release, which can lag npm.
-  it.effect.skipIf(windowsHost)(
-    "does not advertise npm's latest Codex to a standalone install",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const tempDir = yield* fs
-          .makeTempDirectoryScoped({ prefix: "t3-codex-driver-" })
-          .pipe(Effect.flatMap((directory) => fs.realPath(directory)));
-        const home = NodePath.join(tempDir, "codex-home");
-        const binaryPath = NodePath.join(home, "packages", "standalone", "current", "bin", "codex");
-        yield* fs.makeDirectory(NodePath.dirname(binaryPath), { recursive: true });
-        yield* fs.writeFileString(binaryPath, "#!/bin/sh\n");
-        yield* fs.chmod(binaryPath, 0o755);
-        // npm's latest tag is ahead of the native channel, as during a staggered release.
-        const npmView = ChildProcessSpawner.make((command) => {
-          if (!ChildProcess.isStandardCommand(command) || command.args[0] !== "view") {
-            return Effect.die("Version lookup must not run a provider or updater");
-          }
-          return Effect.succeed(
-            ChildProcessSpawner.makeHandle({
-              pid: ChildProcessSpawner.ProcessId(1),
-              exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-              isRunning: Effect.succeed(false),
-              kill: () => Effect.void,
-              unref: Effect.succeed(Effect.void),
-              stdin: Sink.drain,
-              stdout: Stream.encodeText(Stream.make('"0.164.0"')),
-              stderr: Stream.empty,
-              all: Stream.empty,
-              getInputFd: () => Sink.drain,
-              getOutputFd: () => Stream.empty,
-            }),
-          );
-        });
-        const instance = yield* CodexDriver.create({
-          instanceId: ProviderInstanceId.make("codex-standalone-latest"),
-          displayName: "Codex standalone",
-          enabled: false,
-          environment: [],
-          config: { ...CodexDriver.defaultConfig(), binaryPath, homePath: home },
-        }).pipe(
-          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, npmView),
-          Effect.provideService(
-            HttpClient.HttpClient,
-            HttpClient.make((request) =>
-              Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  request.url === "https://releases.openai.com/codex/channels/latest"
-                    ? Response.json({ tag_name: "rust-v0.163.0", assets: [] })
-                    : new Response(null, { status: 404 }),
-                ),
-              ),
-            ),
-          ),
-        );
-        const capabilities = yield* instance.snapshot.resolveMaintenance();
-        expect(capabilities.update?.lockKey).toBe("codex-native");
-
-        const latestVersion = yield* resolveLatestProviderVersion(capabilities).pipe(
-          Effect.provideServiceEffect(
-            ProviderLatestVersions.ProviderLatestVersions,
-            ProviderLatestVersions.make(),
-          ),
-        );
-        expect(latestVersion).toBe("0.163.0");
-        expect(
-          createProviderVersionAdvisory({
-            driver: CodexDriver.driverKind,
-            currentVersion: "0.163.0",
-            latestVersion,
-            maintenanceCapabilities: capabilities,
-          }).status,
-        ).not.toBe("behind_latest");
-      }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn)),
-  );
-
   it.effect("uses each instance's environment CODEX_HOME for continuation", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -867,25 +784,17 @@ it.layer(layerTest)("CodexDriver", (it) => {
         const capabilities = yield* instance.snapshot
           .resolveMaintenance()
           .pipe(Effect.provideService(HostProcess.Environment, { PATH: "" }));
-        const latestVersion = yield* resolveLatestProviderVersion(capabilities).pipe(
-          Effect.provideServiceEffect(
-            ProviderLatestVersions.ProviderLatestVersions,
-            ProviderLatestVersions.make([["@openai/codex", "0.153.4"]]),
-          ),
-        );
         expect(probes).toEqual([]);
-        expect(latestVersion).toBe("0.153.4");
         expect(
           createProviderVersionAdvisory({
             driver: CodexDriver.driverKind,
             currentVersion: fixture.version,
-            latestVersion,
             maintenanceCapabilities: capabilities,
           }),
         ).toMatchObject({
-          status: fixture.version === "0.153.4" ? "current" : "behind_latest",
+          status: "unknown",
           currentVersion: fixture.version,
-          latestVersion: "0.153.4",
+          latestVersion: null,
           canUpdate: fixture.nodeFirst,
         });
         if (fixture.nodeFirst) {

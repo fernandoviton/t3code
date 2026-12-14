@@ -12,11 +12,9 @@ import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import { GrokDriver } from "./driver.ts";
-import { resolveLatestProviderVersion } from "@t3tools/provider-core/server/maintenanceResolver";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -25,7 +23,6 @@ const layerTest = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   Layer.provideMerge(IdAllocator.layer),
   Layer.provideMerge(McpProviderSessions.layer),
-  Layer.provideMerge(ProviderLatestVersions.layer),
   Layer.provideMerge(
     Layer.succeed(
       ProviderEventLoggers.ProviderEventLoggers,
@@ -80,7 +77,6 @@ it.layer(layerTest)("GrokDriver", (it) => {
       binary: ["Caskroom", "grok-build", "1.2.3,456", "grok"],
       reportedPrefix: "own",
       brewArgs: [["--prefix"]],
-      latestVersion: "1.2.4",
       update: (brewPath: string, _binaryPath: string) => ({
         command: "brew upgrade --cask grok-build",
         executable: brewPath,
@@ -94,7 +90,6 @@ it.layer(layerTest)("GrokDriver", (it) => {
       binary: ["Caskroom", "grok-build", "1.2.3", "grok"],
       reportedPrefix: "/opt/homebrew",
       brewArgs: [["--prefix"]],
-      latestVersion: undefined,
       update: () => null,
     },
     {
@@ -113,7 +108,6 @@ it.layer(layerTest)("GrokDriver", (it) => {
       ],
       reportedPrefix: "own",
       brewArgs: [],
-      latestVersion: undefined,
       update: (_brewPath: string, binaryPath: string) => ({
         executable: binaryPath,
         args: ["update"],
@@ -152,10 +146,6 @@ it.layer(layerTest)("GrokDriver", (it) => {
         const update = testCase.update(brewPath, binaryPath);
         expect(brewArgs).toEqual(testCase.brewArgs);
         expect(capabilities.update).toEqual(update && expect.objectContaining(update));
-        if (testCase.latestVersion !== undefined) {
-          expect(yield* resolveLatestProviderVersion(capabilities)).toBe(testCase.latestVersion);
-          expect(brewArgs).toEqual([...testCase.brewArgs, ["info", "--json=v2", "grok-build"]]);
-        }
       }).pipe(
         Effect.provideService(
           ChildProcessSpawner.ChildProcessSpawner,
@@ -165,7 +155,7 @@ it.layer(layerTest)("GrokDriver", (it) => {
             if (args[0] === "--prefix") {
               return `${testCase.reportedPrefix === "own" ? prefix : testCase.reportedPrefix}\n`;
             }
-            return JSON.stringify({ casks: [{ version: "1.2.4,789" }] });
+            return "";
           }),
         ),
       );

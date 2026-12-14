@@ -481,7 +481,7 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
       const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-provider-log-"));
       const basePath = NodePath.join(tempDir, "events.log");
       const nowMs = Date.parse("2026-12-13T12:00:00Z");
-      const hoursAgo = (hours: number) => new Date(nowMs - hours * 60 * 60 * 1_000);
+      const hoursAgo = (hours: number) => (nowMs - hours * 60 * 60 * 1_000) / 1_000;
       const oldPath = ownedLogPath(basePath, "old");
       const recentPath = ownedLogPath(basePath, "recent");
       const largePath = ownedLogPath(basePath, "large");

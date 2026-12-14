@@ -1,40 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
-import {
-  compareMuseVersions,
-  enrichMuseSnapshot,
-  museMaintenance,
-  parseMuseVersion,
-} from "./maintenance.ts";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-
-const maintenanceCapabilities = {
-  ...makeManualOnlyProviderMaintenanceCapabilities({
-    provider: ProviderDriverKind.make("muse"),
-    packageName: null,
-  }),
-  compareVersions: compareMuseVersions,
-};
-const snapshot: ServerProvider = {
-  instanceId: ProviderInstanceId.make("muse"),
-  driver: ProviderDriverKind.make("muse"),
-  enabled: true,
-  installed: true,
-  version: "1.0.3",
-  status: "ready",
-  auth: { status: "unknown" },
-  checkedAt: "2026-09-10T00:00:00.000Z",
-  models: [],
-  skills: [],
-  slashCommands: [],
-};
+import { compareMuseVersions, museMaintenance, parseMuseVersion } from "./maintenance.ts";
 
 it.layer(NodeServices.layer)("Muse maintenance", (it) => {
   it.effect(
@@ -48,33 +17,6 @@ it.layer(NodeServices.layer)("Muse maintenance", (it) => {
         expect(compareMuseVersions("1.4.3", "1.4.3-R5018.1")).toBe(0);
         expect(compareMuseVersions("1.4.2", "1.4.3-R5018.1")).toBeLessThan(0);
       }),
-  );
-
-  it.effect("tolerates invalid release manifests and unavailable channels", () =>
-    Effect.gen(function* () {
-      for (const response of [
-        Response.json({ version: 12 }),
-        Response.json({ version: "1.1.1" }),
-        new Response("unavailable", { status: 503 }),
-      ]) {
-        const result = yield* enrichMuseSnapshot({
-          snapshot,
-          maintenanceCapabilities,
-          enableProviderUpdateChecks: true,
-          environment: {},
-        }).pipe(
-          Effect.provideService(
-            HttpClient.HttpClient,
-            HttpClient.make((request) =>
-              Effect.succeed(HttpClientResponse.fromWeb(request, response)),
-            ),
-          ),
-          Effect.provide(ProviderLatestVersions.layer),
-        );
-        expect(result.status).toBe("ready");
-        expect(result.versionAdvisory?.status).toBe("unknown");
-      }
-    }),
   );
 
   it.effect("updates only a recognized launcher at the resolved instance path", () =>

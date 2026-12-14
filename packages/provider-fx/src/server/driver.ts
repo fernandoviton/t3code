@@ -10,7 +10,6 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import { type FxAdapterV2DriverEnv, makeFxAdapterV2Driver } from "./adapter.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import {
@@ -33,7 +32,7 @@ import {
   makeCachedProviderMaintenanceResolution,
   resolveProviderMaintenanceCapabilitiesEffect,
 } from "@t3tools/provider-core/server/maintenanceResolver";
-import { fetchLatestFxVersion, makeFxMaintenance } from "./maintenance.ts";
+import { fxMaintenance } from "./maintenance.ts";
 import {
   haveProviderSnapshotSettingsChanged,
   makeProviderSnapshotSettingsSource,
@@ -70,8 +69,7 @@ export type FxDriverEnv =
   | FileSystem.FileSystem
   | HttpClient.HttpClient
   | Path.Path
-  | ProviderHost.ProviderHost
-  | ProviderLatestVersions.ProviderLatestVersions;
+  | ProviderHost.ProviderHost;
 
 export const FxDriver: ProviderDriver<FxSettings, FxDriverEnv> = {
   driverKind: FX_DRIVER_KIND,
@@ -92,9 +90,7 @@ export const FxDriver: ProviderDriver<FxSettings, FxDriverEnv> = {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const host = yield* ProviderHost.ProviderHost;
     const httpClient = yield* HttpClient.HttpClient;
-    const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const processEnv = yield* mergeProviderInstanceEnvironment(
       environment,
       yield* HostProcess.Environment,
@@ -116,16 +112,10 @@ export const FxDriver: ProviderDriver<FxSettings, FxDriverEnv> = {
       binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
     } satisfies FxSettings;
     const resolveMaintenance = yield* makeCachedProviderMaintenanceResolution(
-      resolveProviderMaintenanceCapabilitiesEffect(
-        makeFxMaintenance(
-          fetchLatestFxVersion().pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
-        ),
-        {
-          binaryPath: effectiveConfig.binaryPath,
-          env: processEnv,
-          npmCacheDir: path.join(host.paths.providerStatusCacheDir, "npm"),
-        },
-      ).pipe(
+      resolveProviderMaintenanceCapabilitiesEffect(fxMaintenance, {
+        binaryPath: effectiveConfig.binaryPath,
+        env: processEnv,
+      }).pipe(
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(Path.Path, path),
@@ -145,16 +135,13 @@ export const FxDriver: ProviderDriver<FxSettings, FxDriverEnv> = {
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(Path.Path, path),
       ),
-      enrichSnapshot: ({ settings, snapshot: currentSnapshot, publishSnapshot }) =>
+      enrichSnapshot: ({ snapshot: currentSnapshot, publishSnapshot }) =>
         resolveMaintenance().pipe(
           Effect.flatMap((maintenanceCapabilities) =>
-            enrichProviderSnapshotWithVersionAdvisory(currentSnapshot, maintenanceCapabilities, {
-              enableProviderUpdateChecks: settings.enableProviderUpdateChecks,
-            }),
+            enrichProviderSnapshotWithVersionAdvisory(currentSnapshot, maintenanceCapabilities),
           ),
           Effect.flatMap(publishSnapshot),
           Effect.provideService(HttpClient.HttpClient, httpClient),
-          Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
         ),
     }).pipe(
       Effect.mapError(

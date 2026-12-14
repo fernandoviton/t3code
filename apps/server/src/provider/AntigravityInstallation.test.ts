@@ -108,7 +108,6 @@ interface HarnessOptions {
   readonly nativeVersion?: string;
   readonly nativeManifest?: (manifest: { version: string; url: string; sha512: string }) => unknown;
   readonly beforeManifest?: Effect.Effect<void>;
-  readonly updateChecksEnabled?: Effect.Effect<boolean>;
 }
 
 const makeHarness = Effect.fn("test.makeAntigravityInstallation")(function* (
@@ -166,9 +165,6 @@ const makeHarness = Effect.fn("test.makeAntigravityInstallation")(function* (
   const installation = yield* AntigravityInstallation.makeAntigravityInstallation({
     baseDir,
     ...(options.native ? {} : { releaseAsset: asset }),
-    ...(options.updateChecksEnabled === undefined
-      ? {}
-      : { updateChecksEnabled: options.updateChecksEnabled }),
     ...(options.useDefaultValidation
       ? {}
       : {
@@ -355,31 +351,19 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
       }),
   );
 
-  it.effect.each([true, false])(
-    "respects background update checks (%s) while allowing explicit installation",
-    (enabled) =>
-      Effect.gen(function* () {
-        const { installation, requests } = yield* makeHarness({
-          native: true,
-          archive: Buffer.from(serverContents),
-          platform: "win32",
-          updateChecksEnabled: Effect.succeed(enabled),
-        });
-        yield* installation.checkForUpdate;
-        if (enabled) {
-          yield* installation.changes.pipe(
-            Stream.filter((value) => value.version === "1.5.7"),
-            Stream.runHead,
-          );
-          yield* installation.state;
-          expect(requests).toHaveLength(1);
-        } else {
-          yield* installation.changes.pipe(Stream.runHead);
-          expect(requests).toEqual([]);
-        }
-        yield* installation.start;
-        expect((yield* terminalState(installation)).phase).toBe("succeeded");
-      }),
+  it.effect("asks Google's release channel only when an installation starts", () =>
+    Effect.gen(function* () {
+      const { installation, requests } = yield* makeHarness({
+        native: true,
+        archive: Buffer.from(serverContents),
+        platform: "win32",
+      });
+      yield* installation.changes.pipe(Stream.runHead);
+      expect(requests).toEqual([]);
+      yield* installation.start;
+      expect((yield* terminalState(installation)).phase).toBe("succeeded");
+      expect(requests.length).toBeGreaterThan(0);
+    }),
   );
 
   it.effect("keeps withdrawn native releases from activating or launching", () =>
@@ -437,11 +421,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
         archive: Buffer.from("recovery runtime"),
         platform: "win32",
         manifest,
-      });
-      yield* recovery.installation.checkForUpdate;
-      expect(yield* recovery.installation.state).toMatchObject({
-        installedVersion: "1.5.7",
-        version: "1.5.6",
       });
       yield* recovery.installation.start;
       expect(yield* terminalState(recovery.installation)).toMatchObject({

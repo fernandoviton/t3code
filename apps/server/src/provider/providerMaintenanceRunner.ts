@@ -19,7 +19,6 @@ import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as NodeUtil from "node:util";
 
@@ -29,13 +28,10 @@ import * as ProviderRegistry from "./ProviderRegistry.ts";
 import { makeProviderMaintenanceCommandCoordinator } from "./providerMaintenanceCommandCoordinator.ts";
 import {
   enrichProviderSnapshotWithVersionAdvisory,
-  invalidateLatestProviderVersion,
   makeTargetedProviderUpdateAction,
   resolveLatestProviderUpdateAction,
-  resolveLatestProviderVersion,
   type ProviderMaintenanceCommandAction,
 } from "@t3tools/provider-core/server/maintenanceResolver";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import type { ProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
 import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
 const isServerProviderUpdateError = Schema.is(ServerProviderUpdateError);
@@ -83,7 +79,6 @@ class ProviderMaintenanceCommandError extends Schema.TaggedError<ProviderMainten
 interface VerifiedProviderRefresh {
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly verifiedProviders: ReadonlyArray<ServerProvider>;
-  readonly advisoryEnriched: boolean;
 }
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
@@ -268,10 +263,6 @@ function failureMessage(result: ProviderMaintenanceCommandResult): string {
   return reason ? `${summary}: ${reason}` : `${summary}.`;
 }
 
-function isOutdatedProvider(provider: ServerProvider | undefined): boolean {
-  return provider?.versionAdvisory?.status === "behind_latest";
-}
-
 function isStillInstalled(provider: ServerProvider): boolean {
   return provider.installed;
 }
@@ -297,8 +288,6 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const manifestService = yield* ModelManifest.ModelManifest;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const httpClient = yield* HttpClient.HttpClient;
-  const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
   const serviceScope = yield* Effect.scope;
   const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
   const runMaintenanceCommand = (
@@ -347,54 +336,17 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
     provider: ProviderDriverKind,
     maintenanceCapabilities: ProviderMaintenanceCapabilities,
     instanceId: ProviderInstanceId,
-    phase: "pre-update" | "post-update",
   ): Effect.Effect<VerifiedProviderRefresh> =>
     refresh.pipe(
-      Effect.flatMap((providers) => {
-        const refreshedProviders = providers.filter(
-          (candidate) => candidate.driver === provider && candidate.instanceId === instanceId,
-        );
-        if (refreshedProviders.length === 0) {
-          return Effect.succeed<VerifiedProviderRefresh>({
-            providers,
-            verifiedProviders: [],
-            advisoryEnriched: true,
-          });
-        }
-        return Effect.forEach(
-          refreshedProviders,
-          (refreshedProvider) =>
-            enrichProviderSnapshotWithVersionAdvisory(
-              refreshedProvider,
-              maintenanceCapabilities,
-            ).pipe(
-              Effect.provideService(HttpClient.HttpClient, httpClient),
-              Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
-            ),
-          {
-            concurrency: "unbounded",
-          },
-        ).pipe(
-          Effect.map((verifiedProviders): VerifiedProviderRefresh => ({
-            providers,
-            verifiedProviders,
-            advisoryEnriched: true,
-          })),
-          Effect.catchCause((cause) =>
-            Effect.logWarning("Provider version verification failed", {
-              provider,
-              phase,
-              cause: Cause.pretty(cause),
-            }).pipe(
-              Effect.as<VerifiedProviderRefresh>({
-                providers,
-                verifiedProviders: refreshedProviders,
-                advisoryEnriched: false,
-              }),
-            ),
+      Effect.flatMap((providers) =>
+        Effect.forEach(
+          providers.filter(
+            (candidate) => candidate.driver === provider && candidate.instanceId === instanceId,
           ),
-        );
-      }),
+          (refreshedProvider) =>
+            enrichProviderSnapshotWithVersionAdvisory(refreshedProvider, maintenanceCapabilities),
+        ).pipe(Effect.map((verifiedProviders) => ({ providers, verifiedProviders }))),
+      ),
     );
 
   const updateProvider: ProviderMaintenanceRunnerShape["updateProvider"] = Effect.fn(
@@ -480,17 +432,8 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
             }
 
             const manifest = yield* manifestService.current;
-            // Check compatibility against what an unpinned command would install now.
-            const candidateVersion =
-              targetVersion ??
-              (yield* invalidateLatestProviderVersion(fresh).pipe(
-                Effect.andThen(resolveLatestProviderVersion(fresh)),
-                Effect.provideService(HttpClient.HttpClient, httpClient),
-                Effect.provideService(
-                  ProviderLatestVersions.ProviderLatestVersions,
-                  latestVersions,
-                ),
-              ));
+            // An unpinned command's target is unknown: no latest-version lookup is made.
+            const candidateVersion = targetVersion ?? null;
             const advisory = ModelManifest.providerCompatibility(
               manifest,
               provider,
@@ -518,42 +461,6 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                       : "The latest provider version is incompatible with this T3 Code release. Review provider settings.",
                 }),
               );
-            }
-
-            if (targetVersion === undefined) {
-              const prior = (yield* providerRegistry.getProviders).find(
-                (candidate) => candidate.instanceId === instanceId,
-              );
-              const precheck = yield* verifyFromRefresh(
-                providerRegistry.refreshInstance(instanceId),
-                provider,
-                fresh,
-                instanceId,
-                "pre-update",
-              );
-              const alreadyCurrent =
-                precheck.advisoryEnriched &&
-                prior !== undefined &&
-                precheck.verifiedProviders.length > 0 &&
-                precheck.verifiedProviders.every(
-                  (verified) =>
-                    verified.checkedAt !== prior.checkedAt &&
-                    verified.installed &&
-                    verified.status !== "error" &&
-                    verified.versionAdvisory?.status === "current",
-                );
-              if (alreadyCurrent) {
-                return yield* finish(
-                  makeUpdateState({
-                    status: "succeeded",
-                    startedAt,
-                    finishedAt: yield* nowIso,
-                    message: needsOpenCodeServerRestart(precheck.verifiedProviders)
-                      ? OPENCODE_SERVER_RESTART_MESSAGE
-                      : "Already up to date.",
-                  }),
-                );
-              }
             }
 
             const sharingInstances = yield* instancesSharingInstallation(
@@ -593,15 +500,11 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
               provider,
               { fresh: true },
             );
-            yield* invalidateLatestProviderVersion(verified).pipe(
-              Effect.provideService(ProviderLatestVersions.ProviderLatestVersions, latestVersions),
-            );
             const { verifiedProviders } = yield* verifyFromRefresh(
               providerRegistry.refreshAfterUpdate(provider, instanceId),
               provider,
               verified,
               instanceId,
-              "post-update",
             );
             // Cursor about probes can fail transiently; missing versions alone do not imply failure.
             const couldNotVerify =
@@ -620,21 +523,16 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                     installedVersion?.replace(/^v/, "") !== targetVersion)
                 );
               });
-            const stillOutdated =
-              targetVersion === undefined &&
-              verifiedProviders.some((verifiedProvider) => isOutdatedProvider(verifiedProvider));
             return yield* finish(
               makeUpdateState({
-                status: couldNotVerify || stillOutdated ? "unchanged" : "succeeded",
+                status: couldNotVerify ? "unchanged" : "succeeded",
                 startedAt,
                 finishedAt,
                 message: couldNotVerify
                   ? "Update command completed, but T3 Code could not verify the provider version."
-                  : stillOutdated
-                    ? "Update command completed, but T3 Code still detects an outdated provider version."
-                    : needsOpenCodeServerRestart(verifiedProviders)
-                      ? OPENCODE_SERVER_RESTART_MESSAGE
-                      : "Provider updated.",
+                  : needsOpenCodeServerRestart(verifiedProviders)
+                    ? OPENCODE_SERVER_RESTART_MESSAGE
+                    : "Provider updated.",
                 output: commandOutput(result),
               }),
             );
