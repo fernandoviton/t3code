@@ -11,6 +11,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { hasPendingMigrations, runMigrations } from "./Migrations.ts";
 import { initializeV2Database } from "./initializeV2Database.ts";
 import * as ServerConfig from "../config.ts";
+import { createOwnerOnlyFile, restrictToOwner } from "../ownerOnlyPaths.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 
 const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
@@ -146,6 +147,9 @@ const makeLayerConfig = <E, R>(
     Effect.gen(function* () {
       const { dbPath } = yield* ServerConfig.ServerConfig;
       yield* initializeV2Database(dbPath);
+      // After any import, which publishes its own copy, so SQLite opens an owner-only file.
+      yield* createOwnerOnlyFile(dbPath);
+      yield* restrictToOwner({ directories: [], files: [dbPath] });
       return fromPath(dbPath);
     }),
   );

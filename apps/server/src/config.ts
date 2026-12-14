@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import type { OtlpEndpointSource } from "@t3tools/contracts";
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
 import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
+import { restrictToOwner } from "./ownerOnlyPaths.ts";
 import {
   DEFAULT_SIGNAL_EXPORT,
   nodeProcessRuntimeAttributes,
@@ -202,14 +203,18 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
     ],
     { concurrency: "unbounded" },
   );
-  // Logs, traces and the database are written with the process umask; keep them owner-only.
-  yield* fs
-    .chmod(derivedPaths.stateDir, 0o700)
-    .pipe(
-      Effect.catch((cause) =>
-        Effect.logWarning("Could not restrict state directory permissions.", { cause }),
-      ),
-    );
+  // Logs, attachments, traces and the database are written with the process umask, and
+  // older builds left them group- or world-readable; keep them owner-only.
+  yield* restrictToOwner({
+    directories: [
+      derivedPaths.stateDir,
+      derivedPaths.attachmentsDir,
+      derivedPaths.logsDir,
+      derivedPaths.providerLogsDir,
+      derivedPaths.terminalLogsDir,
+    ],
+    files: ["", "-wal", "-shm"].map((suffix) => `${derivedPaths.dbPath}${suffix}`),
+  });
 
   const swept = sweepStalePendingAttachments({
     attachmentsDir: derivedPaths.attachmentsDir,
