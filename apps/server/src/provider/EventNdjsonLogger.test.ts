@@ -476,6 +476,36 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
     }),
   );
 
+  it.effect("prunes existing logs older than a day or beyond 64 MiB when it opens", () =>
+    Effect.gen(function* () {
+      const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-provider-log-"));
+      const basePath = NodePath.join(tempDir, "events.log");
+      const nowMs = Date.parse("2026-12-13T12:00:00Z");
+      const hoursAgo = (hours: number) => new Date(nowMs - hours * 60 * 60 * 1_000);
+      const oldPath = ownedLogPath(basePath, "old");
+      const recentPath = ownedLogPath(basePath, "recent");
+      const largePath = ownedLogPath(basePath, "large");
+      NodeFS.writeFileSync(oldPath, "old\n");
+      NodeFS.utimesSync(oldPath, hoursAgo(25), hoursAgo(25));
+      NodeFS.writeFileSync(recentPath, "recent\n");
+      NodeFS.utimesSync(recentPath, hoursAgo(1), hoursAgo(1));
+      NodeFS.writeFileSync(largePath, "");
+      NodeFS.truncateSync(largePath, 64 * 1024 * 1024);
+      NodeFS.utimesSync(largePath, hoursAgo(2), hoursAgo(2));
+
+      try {
+        yield* TestClock.setTime(nowMs);
+        const store = yield* makeEventNdjsonLogStore(basePath, { batchWindowMs: 0 });
+        yield* store.close();
+        assert.equal(NodeFS.existsSync(oldPath), false);
+        assert.equal(NodeFS.existsSync(largePath), false);
+        assert.equal(NodeFS.existsSync(recentPath), true);
+      } finally {
+        NodeFS.rmSync(tempDir, { recursive: true, force: true });
+      }
+    }),
+  );
+
   it.effect("retires a thread log once a retention interval passes without writes", () =>
     Effect.gen(function* () {
       const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-provider-log-"));
