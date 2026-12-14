@@ -103,6 +103,25 @@ Mobile features waiting for our own iOS build are listed in
 | Wide chat tables           | Built    | none                                                                                                                    | `apps/web/src/components/chat/chatCanvasLayout.ts` (`tableBreakoutWidth`, clear of the details card and mini player) and its test; `ChatCanvas.tsx` (`--chat-table-breakout-width`); `apps/web/src/index.css` (`.chat-markdown-breakout` rules); `MarkdownTable.tsx` (`chat-markdown-table-frame` wrapper); `MessagesTimeline.tsx` (row clip moved to the frame); `TimelineAssistantRows.tsx` (class on assistant markdown)                                                                                                                                                                                                                                                                                                                                                                                                            |
 | No product analytics       | Built    | none                                                                                                                    | Deleted `apps/server/src/telemetry/` (AnalyticsService, Identify, FeatureUsage, ProviderUsageAnalytics, DelegatedTaskAnalytics, ProviderDimensions) and its call sites in `server.ts`, `serverRuntimeStartup.ts`, `ws.ts`, `auth/RpcAuthorization.ts`, `mcp/McpHttpServer.ts`, `guest/GuestShareService.ts`, `provider/CodexChatGptAuth.ts`, `orchestration-v2/{RunExecutionService,ProviderTurnStartService,ProviderEventIngestor}.ts`; `config.ts` (no `anonymous-id`); feedback never sent and forced off for agents (`feedback/*`, `cli/feedback.ts`, `ProviderSessionManager.ts`, `environment/ServerEnvironment.ts`); web notices in `WelcomePage.tsx`, `SettingsPanels.tsx`, `state/managedPolicy.ts`; docs `internals/08_product-analytics.md`, `user/telemetry.md`, `user/faq.md`, `user/managed-policy.md`, `user/README.md` |
 
+### No phone-home (2026-12-13)
+
+The server and web app make no background requests to third parties:
+
+- Links and preview tabs show local icons; no Google favicon lookups and no
+  `/favicon.ico` fetches from pages a tool visited.
+- Only the bundled `model-manifest.json`; nothing fetched from upstream.
+- No LiteLLM price table download. Costs come from custom model prices and
+  from a table an older build saved in `usage-model-rates.json`.
+- No provider latest-version checks (npm, Claude/Codex release feeds,
+  package-manager probes) and no background update checks for T3-managed
+  Codex/Antigravity installs, so "update available" never shows. The
+  "Provider update checks" setting stays in the schema for stock clients.
+- No ACP Registry index download; only an index already cached is used.
+- Provider event logs (raw prompts and file contents) keep about a day,
+  64 MiB at most.
+- The state dir, attachments and log dirs are 0700 and `statev2.sqlite`
+  (with `-wal`/`-shm`) 0600, tightened on every start (POSIX only).
+
 ### Sidebar usage rings
 
 The Usage button at the bottom-left of the sidebar shows Claude's
