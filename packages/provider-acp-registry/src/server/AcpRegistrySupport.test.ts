@@ -285,6 +285,40 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+  it.effect("never downloads the index without a registry URL, using only a saved one", () => {
+    const requests: Array<string> = [];
+    return Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cacheDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-acp-offline-" });
+      const catalog = () =>
+        AcpRegistrySupport.makeAcpRegistryCatalog({ cacheDir, toolsDir: `${cacheDir}/tools` });
+
+      const empty = yield* catalog();
+      expect(yield* empty.search({ query: "example" }).pipe(Effect.flip)).toMatchObject({
+        reason: "registry_unavailable",
+      });
+
+      yield* fileSystem.makeDirectory(`${cacheDir}/acp-registry`, { recursive: true });
+      yield* fileSystem.writeFileString(
+        `${cacheDir}/acp-registry/registry.json`,
+        makeRegistry(makeAgent({ npx: { package: "example-agent@1.2.3" } })),
+      );
+      const saved = yield* catalog();
+      const result = yield* saved.search({ query: "example" });
+      expect(result.agents.map((agent) => agent.id)).toEqual(["example-agent"]);
+      expect(yield* saved.refreshIndex({ maxAgeMs: 0 }).pipe(Effect.result)).toBeDefined();
+      expect(requests).toEqual([]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        layerResolver((request) => {
+          requests.push(request.url);
+          return Effect.die("unexpected registry request");
+        }),
+      ),
+    );
+  });
+
   it.effect("resolves a local executable path and inherits the host environment", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

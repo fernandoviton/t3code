@@ -50,8 +50,6 @@ import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStr
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 
-const ACP_REGISTRY_URL = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
-
 const MAX_REGISTRY_BYTES = 1024 * 1024;
 const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
 const MAX_COMMAND_OUTPUT_BYTES = 1024 * 1024;
@@ -571,6 +569,10 @@ export interface AcpRegistryCatalogOptions {
   readonly toolsDir: string;
   /** Owns the temp files of agents whose unpacker cannot clean up after a kill. */
   readonly runtimeTempDir?: string;
+  /**
+   * Where to download the index from. Unset (as the server leaves it), nothing is
+   * downloaded: the catalog uses only an index already saved in `cacheDir`.
+   */
   readonly registryUrl?: string;
 }
 
@@ -713,7 +715,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
     return yield* Effect.promise(async () => executableResolver(command, platform, environment));
   });
   const platformTarget = resolveAcpRegistryPlatformTarget(platform, architecture);
-  const registryUrl = input.registryUrl ?? ACP_REGISTRY_URL;
+  const registryUrl = input.registryUrl;
   const registryDirectory = path.join(input.cacheDir, "acp-registry");
   const registryCachePath = path.join(registryDirectory, "registry.json");
   const installsDirectory = input.toolsDir;
@@ -951,6 +953,12 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
     );
 
   const fetchRegistry = Effect.fn("AcpRegistryCatalog.fetchRegistry")(function* () {
+    if (registryUrl === undefined) {
+      return yield* new AcpRegistryError({
+        reason: "registry_unavailable",
+        detail: "This server does not download the ACP Registry index.",
+      });
+    }
     yield* assertHttpsUrl(registryUrl, "ACP Registry index URL must use HTTPS.");
     const response = yield* httpClient.execute(HttpClientRequest.get(registryUrl)).pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
