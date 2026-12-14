@@ -122,6 +122,29 @@ The server and web app make no background requests to third parties:
 - The state dir, attachments and log dirs are 0700 and `statev2.sqlite`
   (with `-wal`/`-shm`) 0600, tightened on every start (POSIX only).
 
+### Egress guard
+
+The server refuses its own outbound HTTP(S) and WebSocket requests unless
+the target host is allowed (`apps/server/src/egressGuard.ts`, installed in
+`binMain.ts` before anything else loads). Allowed by default:
+`api.anthropic.com`; loopback (`localhost`, `*.localhost`, 127.0.0.0/8,
+`::1`); the tailnet (100.64.0.0/10, fd7a:115c:a1e0::/48, `*.ts.net`); and
+GitHub (`github.com`, `api.github.com`, `codeload.github.com`,
+`*.githubusercontent.com`). A refused request fails at once with
+`T3CODE_EGRESS_DENIED`, and the first refusal per host is logged as a
+warning naming the env var below.
+
+- `T3CODE_EGRESS_ALLOW=host1,*.example.com,192.168.1.0/24` adds hosts
+  (exact, `*.` suffix, IP or CIDR) without a rebuild.
+- `T3CODE_EGRESS_GUARD=off` turns the guard off (escape hatch).
+
+It covers global `fetch` (and so Effect's FetchHttpClient), Node's
+`WebSocket`, npm undici, and `http`/`https.request`/`get`. With a proxy
+(`HTTPS_PROXY` + `NODE_USE_ENV_PROXY`) it checks the target host, not the
+proxy. Not covered: raw `net`/`tls` sockets, a fetch given its own
+`dispatcher`, and child processes (Claude CLI, git, provider CLIs). The Electron
+main process isn't guarded; the server it embeds is.
+
 ### Sidebar usage rings
 
 The Usage button at the bottom-left of the sidebar shows Claude's

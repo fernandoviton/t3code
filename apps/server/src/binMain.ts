@@ -5,9 +5,17 @@ import { enableCliCompileCache } from "./cliCompileCache.ts";
 // paths dispatch before the full CLI module graph (seconds of evaluation) loads.
 export async function runCliCommand() {
   const command = process.argv[2];
-  // Install the socket guard before importing code that can open outbound connections.
-  const { ignoreMacosTypeOfServiceEinval } = await import("./outboundHttp.ts");
+  // Install the socket and egress guards before importing code that can open outbound connections.
+  const { ignoreMacosTypeOfServiceEinval, keepOutboundFetchOnHttp1 } =
+    await import("./outboundHttp.ts");
   ignoreMacosTypeOfServiceEinval();
+  // The ACP fast paths only reach this server over loopback and run once per tool call.
+  if (command !== "acp-mcp-bridge" && command !== "acp-mcp-call") {
+    // The guard wraps the global dispatcher, so it goes after anything that replaces it.
+    keepOutboundFetchOnHttp1();
+    const { installEgressGuard } = await import("./egressGuard.ts");
+    installEgressGuard();
+  }
   if (command === "__document-text") {
     const { extractDocumentText } = await import("./provider/documentTextWorker.ts");
     try {
