@@ -319,6 +319,17 @@ PR's own repository at its commit.
 There is deliberately no page-wide CSP for this: the web app reaches
 user-configured environments over arbitrary http(s) origins.
 
+### Direct pairing links
+
+Pairing links and QR codes in Settings → Sharing & access always point at
+the server's own `/pair` page, e.g.
+`https://agents.taila62f6c.ts.net/pair#token=…`. Upstream sent HTTPS
+endpoints through its hosted app (`app.t3.codes/pair?host=…`), which paired
+upstream's web app instead of ours and told app.t3.codes the server's
+address. The QR panel lists the steps for pairing a phone and adding the
+app to the iPhone home screen. Landed in `b3994663f7` (committed together
+with the pull request media change).
+
 ### Wide chat tables
 
 A table at the top level of an assistant reply can grow wider than the
