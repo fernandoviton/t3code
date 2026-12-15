@@ -12,12 +12,16 @@ import {
 } from "./triagePrompt.ts";
 
 it("stays byte-identical to .github/triage/PLAYBOOK.md", () => {
-  // Older releases fetch the repository playbook.
   const canonicalPath = NodePath.join(
     import.meta.dirname,
     "../../../../.github/triage/PLAYBOOK.md",
   );
   assert.equal(TRIAGE_PLAYBOOK, NodeFS.readFileSync(canonicalPath, "utf8"));
+});
+
+it("does not tell the agent to fetch a newer playbook from the network", () => {
+  assert.notInclude(TRIAGE_PLAYBOOK, "raw.githubusercontent.com");
+  assert.notInclude(TRIAGE_PLAYBOOK, "newer playbook");
 });
 
 it("launch prompt stays a single argv-safe line naming the prompt file", () => {
