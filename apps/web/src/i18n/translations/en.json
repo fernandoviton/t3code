@@ -3269,7 +3269,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "on the computer that opened this page"]
+      "c": [
+        " ",
+        "on the computer that opened this page"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3281,7 +3284,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· whoever runs it gets this access"]
+      "c": [
+        " ",
+        "· whoever runs it gets this access"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Only approve a sign-in you just started.",
@@ -7696,7 +7702,6 @@
   ],
   "ae85d885630b0e51": "{count, plural, one {{count} scope} other {{count} scopes}}",
   "129431563dc043bc": "{label}: show {scopes}",
-  "02df8efa1f3f4ba1": "Could not copy hosted app link",
   "e19e13b2511e692f": "Could not copy pairing URL",
   "b463498eb60d012a": "Could not copy pairing code",
   "aae314b2280acb6a": "Clipboard copy unavailable",
@@ -7705,9 +7710,7 @@
   "c6c1dd8adab73cf5": "Link created at {time}",
   "94acd731773b99c7": "Pairing link scopes",
   "e5b2f1800e17c1d2": "Show link",
-  "ac3fe9550e084679": "Hosted app pairing link",
   "51b31345c7bed6f0": "Pairing code",
-  "edc2fb72b24c6b09": "Clipboard copy is unavailable here. Open or manually copy this hosted app link on the device you want to connect.",
   "b31f55ee6bd0d119": "Clipboard copy is unavailable here. Open or manually copy this full pairing URL on the device you want to connect.",
   "93839653a29993c7": "Clipboard copy is unavailable here. Manually copy this code into another client.",
   "cf981c8022da0c67": "Pairing link. Scan to open on another device",
@@ -7730,6 +7733,17 @@
   "84dc0da709ddecd1": "Setup",
   "94289a28173e294d": "Disable",
   "568aae4a722512f5": "Granted scopes",
+  "efb91f7a3f4ba47e": [
+    "Scan the code with the phone's camera, or open the link on the device. The device must be able to reach ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", for example over Tailscale."
+  ],
+  "c98e78f00bbe4279": "The link opens this server's own web app and signs that browser in. It works once.",
+  "7c98f259ccf16414": "To use it like an app on iPhone, tap Share, then Add to Home Screen. If the home screen app asks to pair again, create a new link and paste its code there.",
   "95e792b0c8b0121a": "Create a new link to share from this client.",
   "c70997735272aa6c": "Copy the token and pair from another client using this backend's reachable host.",
   "13488d9b83ff07dc": "Share",
@@ -8218,7 +8232,6 @@
   "f52759db029d044c": "Failed to connect SSH host.",
   "814d5e26041ae64b": "{count, plural, one {{count} client} other {{count} clients}}",
   "df40538b2b895b76": "{count, plural, one {{count} pairing link} other {{count} pairing links}}",
-  "6ecdf1472c1b189c": "Opens the hosted app, no install needed",
   "d585dd679d4cc063": "Devices on the same network",
   "43c36a26d25fba3a": "Devices on your private network",
   "35dba68d5e15dc72": "Reachable from anywhere",

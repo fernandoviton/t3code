@@ -62,14 +62,19 @@ it("lets text the host did not write opt out of the host's breaks", async () => 
   expect(screen.container.querySelectorAll("p br")).toHaveLength(0);
 });
 
-it("loads the body's host media in the pull request's repository, not the checkout's", async () => {
+it("loads the body's host media only on request, in the pull request's repository", async () => {
   setup();
   const image = "https://github.com/user-attachments/assets/7195f963-51a9-4331-be74-3e06be760422";
   const video = "https://github.com/user-attachments/assets/2f8c1a90-1b2c-4d5e-8f90-abcdef123456";
-  await using _screen = await renderBody("github", {
+  await using screen = await renderBody("github", {
     repository: "enterprise/private",
     text: `![shot](${image})\n\n${video}`,
   });
+  const loads = screen.getByRole("button", { name: "Load from github.com" });
+  await expect.element(loads.nth(1)).toBeInTheDocument();
+  expect(requested).toEqual([]);
+  await loads.nth(1).click();
+  await loads.nth(0).click();
   await vi.waitFor(() =>
     expect(requested).toEqual(
       expect.arrayContaining([

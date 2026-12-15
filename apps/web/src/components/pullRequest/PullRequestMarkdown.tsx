@@ -16,6 +16,7 @@ import { cn } from "~/lib/utils";
 import { PULL_REQUESTS_PANEL_REF } from "~/rightPanelStore";
 
 import ChatMarkdown from "../ChatMarkdown";
+import { ChatMarkdownRemoteMediaGate } from "../chat/ChatMarkdownMedia";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import { splitPullRequestBody, type PullRequestBodySegment } from "./pullRequestMarkdown.logic";
 
@@ -146,28 +147,33 @@ function PullRequestBodySegmentView({
     );
   }
   const hostMedia = sourceControlClients.mediaUrl(segment.url);
-  if (segment.media === "video" && hostMedia !== null) {
-    return (
-      <PullRequestHostVideo
-        key={`${segment.id}:${segment.url}`}
-        environmentId={environmentId}
-        cwd={cwd}
-        url={segment.url}
-        fetchUrl={hostMedia.fetchUrl}
-        repository={repository}
-      />
-    );
-  }
   if (segment.media === "video") {
     return (
-      <MediaVideoPlayer
+      <ChatMarkdownRemoteMediaGate
         key={`${segment.id}:${segment.url}`}
-        src={segment.url}
-        originalUrl={segment.url}
-        label={gt("Pull request video")}
-        className="w-full"
-        videoClassName="rounded-lg border border-border/60"
-      />
+        uri={segment.url}
+        alt=""
+        kind="video"
+        copyMarkdown={undefined}
+      >
+        {hostMedia !== null ? (
+          <PullRequestHostVideo
+            environmentId={environmentId}
+            cwd={cwd}
+            url={segment.url}
+            fetchUrl={hostMedia.fetchUrl}
+            repository={repository}
+          />
+        ) : (
+          <MediaVideoPlayer
+            src={segment.url}
+            originalUrl={segment.url}
+            label={gt("Pull request video")}
+            className="w-full"
+            videoClassName="rounded-lg border border-border/60"
+          />
+        )}
+      </ChatMarkdownRemoteMediaGate>
     );
   }
   return (

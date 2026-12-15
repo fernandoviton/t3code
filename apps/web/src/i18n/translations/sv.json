@@ -3269,7 +3269,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "på datorn som öppnade den här sidan"]
+      "c": [
+        " ",
+        "på datorn som öppnade den här sidan"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3281,7 +3284,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· den som kör den får den här åtkomsten"]
+      "c": [
+        " ",
+        "· den som kör den får den här åtkomsten"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
@@ -7695,7 +7701,6 @@
   ],
   "ae85d885630b0e51": "{count, plural, one {{count} omfång} other {{count} omfång}}",
   "129431563dc043bc": "{label}: visa {scopes}",
-  "02df8efa1f3f4ba1": "Kunde inte kopiera länken till webbappen",
   "e19e13b2511e692f": "Kunde inte kopiera parkopplings-URL:en",
   "b463498eb60d012a": "Kunde inte kopiera parkopplingskoden",
   "aae314b2280acb6a": "Kopiering till urklipp är inte tillgänglig",
@@ -7704,9 +7709,7 @@
   "c6c1dd8adab73cf5": "Länken skapades {time}",
   "94acd731773b99c7": "Omfång för parkopplingslänken",
   "e5b2f1800e17c1d2": "Visa länk",
-  "ac3fe9550e084679": "Parkopplingslänk för webbappen",
   "51b31345c7bed6f0": "Parkopplingskod",
-  "edc2fb72b24c6b09": "Kopiering till urklipp är inte tillgänglig här. Öppna eller kopiera länken till webbappen manuellt på enheten du vill ansluta.",
   "b31f55ee6bd0d119": "Kopiering till urklipp är inte tillgänglig här. Öppna eller kopiera hela parkopplings-URL:en manuellt på enheten du vill ansluta.",
   "93839653a29993c7": "Kopiering till urklipp är inte tillgänglig här. Kopiera koden manuellt till en annan klient.",
   "cf981c8022da0c67": "Parkopplingslänk. Skanna för att öppna på en annan enhet",
@@ -7729,6 +7732,17 @@
   "84dc0da709ddecd1": "Konfigurera",
   "94289a28173e294d": "Inaktivera",
   "568aae4a722512f5": "Beviljade omfång",
+  "efb91f7a3f4ba47e": [
+    "Scan the code with the phone's camera, or open the link on the device. The device must be able to reach ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", for example over Tailscale."
+  ],
+  "c98e78f00bbe4279": "The link opens this server's own web app and signs that browser in. It works once.",
+  "7c98f259ccf16414": "To use it like an app on iPhone, tap Share, then Add to Home Screen. If the home screen app asks to pair again, create a new link and paste its code there.",
   "95e792b0c8b0121a": "Skapa en ny länk att dela från den här klienten.",
   "c70997735272aa6c": "Kopiera token och parkoppla från en annan klient med den här backendens nåbara värd.",
   "13488d9b83ff07dc": "Dela",
@@ -8216,7 +8230,6 @@
   "f52759db029d044c": "Det gick inte att ansluta SSH-värden.",
   "814d5e26041ae64b": "{count, plural, one {{count} klient} other {{count} klienter}}",
   "df40538b2b895b76": "{count, plural, one {{count} parkopplingslänk} other {{count} parkopplingslänkar}}",
-  "6ecdf1472c1b189c": "Öppnar webbappen, ingen installation behövs",
   "d585dd679d4cc063": "Enheter på samma nätverk",
   "43c36a26d25fba3a": "Enheter på ditt privata nätverk",
   "35dba68d5e15dc72": "Kan nås från var som helst",

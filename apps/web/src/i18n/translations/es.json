@@ -3269,7 +3269,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "en el ordenador que abrió esta página"]
+      "c": [
+        " ",
+        "en el ordenador que abrió esta página"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3281,7 +3284,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· quien lo ejecute obtiene este acceso"]
+      "c": [
+        " ",
+        "· quien lo ejecute obtiene este acceso"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Aprueba solo un inicio de sesión que acabes de iniciar.",
@@ -7689,7 +7695,6 @@
   ],
   "ae85d885630b0e51": "{count, plural, one {{count} ámbito} other {{count} ámbitos}}",
   "129431563dc043bc": "{label}: mostrar {scopes}",
-  "02df8efa1f3f4ba1": "No se pudo copiar el enlace de la app alojada",
   "e19e13b2511e692f": "No se pudo copiar la URL de emparejamiento",
   "b463498eb60d012a": "No se pudo copiar el código de emparejamiento",
   "aae314b2280acb6a": "No se puede copiar al portapapeles",
@@ -7698,9 +7703,7 @@
   "c6c1dd8adab73cf5": "Enlace creado a las {time}",
   "94acd731773b99c7": "Ámbitos del enlace de emparejamiento",
   "e5b2f1800e17c1d2": "Mostrar enlace",
-  "ac3fe9550e084679": "Enlace de emparejamiento de la app alojada",
   "51b31345c7bed6f0": "Código de emparejamiento",
-  "edc2fb72b24c6b09": "Aquí no se puede copiar al portapapeles. Abre o copia manualmente este enlace de la app alojada en el dispositivo que quieres conectar.",
   "b31f55ee6bd0d119": "Aquí no se puede copiar al portapapeles. Abre o copia manualmente esta URL de emparejamiento completa en el dispositivo que quieres conectar.",
   "93839653a29993c7": "Aquí no se puede copiar al portapapeles. Copia manualmente este código en otro cliente.",
   "cf981c8022da0c67": "Enlace de emparejamiento. Escanéalo para abrirlo en otro dispositivo",
@@ -7723,6 +7726,17 @@
   "84dc0da709ddecd1": "Configurar",
   "94289a28173e294d": "Desactivar",
   "568aae4a722512f5": "Ámbitos concedidos",
+  "efb91f7a3f4ba47e": [
+    "Scan the code with the phone's camera, or open the link on the device. The device must be able to reach ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", for example over Tailscale."
+  ],
+  "c98e78f00bbe4279": "The link opens this server's own web app and signs that browser in. It works once.",
+  "7c98f259ccf16414": "To use it like an app on iPhone, tap Share, then Add to Home Screen. If the home screen app asks to pair again, create a new link and paste its code there.",
   "95e792b0c8b0121a": "Crea un enlace nuevo para compartir desde este cliente.",
   "c70997735272aa6c": "Copia el token y empareja desde otro cliente usando el host accesible de este backend.",
   "13488d9b83ff07dc": "Compartir",
@@ -8210,7 +8224,6 @@
   "f52759db029d044c": "No se pudo conectar con el host SSH.",
   "814d5e26041ae64b": "{count, plural, one {{count} cliente} other {{count} clientes}}",
   "df40538b2b895b76": "{count, plural, one {{count} enlace de emparejamiento} other {{count} enlaces de emparejamiento}}",
-  "6ecdf1472c1b189c": "Abre la app alojada, sin instalar nada",
   "d585dd679d4cc063": "Dispositivos de la misma red",
   "43c36a26d25fba3a": "Dispositivos de tu red privada",
   "35dba68d5e15dc72": "Accesible desde cualquier lugar",

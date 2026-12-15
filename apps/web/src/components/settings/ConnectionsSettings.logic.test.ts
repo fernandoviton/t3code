@@ -1,10 +1,12 @@
-import { type DesktopWslState, EnvironmentId } from "@t3tools/contracts";
+import { type AdvertisedEndpoint, type DesktopWslState, EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   applyWslEnableSelection,
   isServerNetworkAccessible,
   parseManualDesktopSshTarget,
+  endpointShareHint,
   resolveAccessEnvironmentId,
+  resolveAdvertisedEndpointPairingUrl,
   resolveCurrentOriginPairingUrl,
   resolveTailscaleServeBaseUrl,
   selectQrEndpointOption,
@@ -63,6 +65,30 @@ describe("resolveCurrentOriginPairingUrl", () => {
     ["http://192.168.1.20:3773/", "http://192.168.1.20:3773/pair#token=abc"],
   ])("from %s", (href, expected) => {
     expect(resolveCurrentOriginPairingUrl("abc", href)).toBe(expected);
+  });
+});
+
+describe("resolveAdvertisedEndpointPairingUrl", () => {
+  const tailscaleHttpsEndpoint: AdvertisedEndpoint = {
+    id: "tailscale-magicdns:https://host.example.ts.net",
+    label: "Tailscale HTTPS",
+    provider: { id: "tailscale", label: "Tailscale", kind: "private-network", isAddon: false },
+    httpBaseUrl: "https://host.example.ts.net",
+    wsBaseUrl: "wss://host.example.ts.net",
+    reachability: "private-network",
+    compatibility: { hostedHttpsApp: "compatible", desktopApp: "compatible" },
+    source: "server",
+    status: "available",
+  };
+
+  it("points HTTPS endpoints at the server's own pairing page, not the hosted app", () => {
+    expect(resolveAdvertisedEndpointPairingUrl(tailscaleHttpsEndpoint, "abc")).toBe(
+      "https://host.example.ts.net/pair#token=abc",
+    );
+  });
+
+  it("describes the endpoint by its reachability", () => {
+    expect(endpointShareHint(tailscaleHttpsEndpoint)).toBe("Devices on your private network");
   });
 });
 

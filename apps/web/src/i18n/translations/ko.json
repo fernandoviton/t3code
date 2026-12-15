@@ -3268,7 +3268,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "(이 페이지를 연 컴퓨터)"]
+      "c": [
+        " ",
+        "(이 페이지를 연 컴퓨터)"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3280,7 +3283,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· 실행하는 사람이 이 액세스 권한을 얻습니다"]
+      "c": [
+        " ",
+        "· 실행하는 사람이 이 액세스 권한을 얻습니다"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "방금 시작한 로그인만 승인하세요.",
@@ -7657,7 +7663,6 @@
   ],
   "ae85d885630b0e51": "{count, plural, other {범위 {count}개}}",
   "129431563dc043bc": "{label}: {scopes} 표시",
-  "02df8efa1f3f4ba1": "호스팅된 앱 링크를 복사할 수 없습니다",
   "e19e13b2511e692f": "페어링 URL을 복사할 수 없습니다",
   "b463498eb60d012a": "페어링 코드를 복사할 수 없습니다",
   "aae314b2280acb6a": "클립보드에 복사할 수 없음",
@@ -7666,9 +7671,7 @@
   "c6c1dd8adab73cf5": "{time}에 링크 생성됨",
   "94acd731773b99c7": "페어링 링크 범위",
   "e5b2f1800e17c1d2": "링크 표시",
-  "ac3fe9550e084679": "호스팅된 앱 페어링 링크",
   "51b31345c7bed6f0": "페어링 코드",
-  "edc2fb72b24c6b09": "여기서는 클립보드에 복사할 수 없습니다. 연결하려는 기기에서 이 호스팅된 앱 링크를 열거나 직접 복사하세요.",
   "b31f55ee6bd0d119": "여기서는 클립보드에 복사할 수 없습니다. 연결하려는 기기에서 이 전체 페어링 URL을 열거나 직접 복사하세요.",
   "93839653a29993c7": "여기서는 클립보드에 복사할 수 없습니다. 이 코드를 다른 클라이언트에 직접 복사하세요.",
   "cf981c8022da0c67": "페어링 링크. 다른 기기에서 열려면 스캔하세요",
@@ -7691,6 +7694,17 @@
   "84dc0da709ddecd1": "설정",
   "94289a28173e294d": "사용 안 함",
   "568aae4a722512f5": "부여된 범위",
+  "efb91f7a3f4ba47e": [
+    "Scan the code with the phone's camera, or open the link on the device. The device must be able to reach ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", for example over Tailscale."
+  ],
+  "c98e78f00bbe4279": "The link opens this server's own web app and signs that browser in. It works once.",
+  "7c98f259ccf16414": "To use it like an app on iPhone, tap Share, then Add to Home Screen. If the home screen app asks to pair again, create a new link and paste its code there.",
   "95e792b0c8b0121a": "이 클라이언트에서 공유할 새 링크를 만드세요.",
   "c70997735272aa6c": "토큰을 복사한 후 이 백엔드에 접근 가능한 호스트를 사용해 다른 클라이언트에서 페어링하세요.",
   "13488d9b83ff07dc": "공유",
@@ -8174,7 +8188,6 @@
   "f52759db029d044c": "SSH 호스트에 연결하지 못했습니다.",
   "814d5e26041ae64b": "{count, plural, other {클라이언트 {count}개}}",
   "df40538b2b895b76": "{count, plural, other {페어링 링크 {count}개}}",
-  "6ecdf1472c1b189c": "설치 없이 호스팅된 앱을 엽니다",
   "d585dd679d4cc063": "같은 네트워크의 기기",
   "43c36a26d25fba3a": "사설 네트워크의 기기",
   "35dba68d5e15dc72": "어디서나 접근 가능",

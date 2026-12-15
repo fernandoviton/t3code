@@ -3269,7 +3269,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "no computador que abriu esta página"]
+      "c": [
+        " ",
+        "no computador que abriu esta página"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3281,7 +3284,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· quem executar recebe este acesso"]
+      "c": [
+        " ",
+        "· quem executar recebe este acesso"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Aprove apenas um login que você acabou de iniciar.",
@@ -7689,7 +7695,6 @@
   ],
   "ae85d885630b0e51": "{count, plural, one {{count} escopo} other {{count} escopos}}",
   "129431563dc043bc": "{label}: mostrar {scopes}",
-  "02df8efa1f3f4ba1": "Não foi possível copiar o link do app hospedado",
   "e19e13b2511e692f": "Não foi possível copiar a URL de pareamento",
   "b463498eb60d012a": "Não foi possível copiar o código de pareamento",
   "aae314b2280acb6a": "Cópia para a área de transferência indisponível",
@@ -7698,9 +7703,7 @@
   "c6c1dd8adab73cf5": "Link criado às {time}",
   "94acd731773b99c7": "Escopos do link de pareamento",
   "e5b2f1800e17c1d2": "Mostrar link",
-  "ac3fe9550e084679": "Link de pareamento do app hospedado",
   "51b31345c7bed6f0": "Código de pareamento",
-  "edc2fb72b24c6b09": "Não é possível copiar para a área de transferência aqui. Abra ou copie manualmente este link do app hospedado no dispositivo que você quer conectar.",
   "b31f55ee6bd0d119": "Não é possível copiar para a área de transferência aqui. Abra ou copie manualmente esta URL de pareamento completa no dispositivo que você quer conectar.",
   "93839653a29993c7": "Não é possível copiar para a área de transferência aqui. Copie manualmente este código em outro cliente.",
   "cf981c8022da0c67": "Link de pareamento. Escaneie para abrir em outro dispositivo",
@@ -7723,6 +7726,17 @@
   "84dc0da709ddecd1": "Configurar",
   "94289a28173e294d": "Desativar",
   "568aae4a722512f5": "Escopos concedidos",
+  "efb91f7a3f4ba47e": [
+    "Scan the code with the phone's camera, or open the link on the device. The device must be able to reach ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", for example over Tailscale."
+  ],
+  "c98e78f00bbe4279": "The link opens this server's own web app and signs that browser in. It works once.",
+  "7c98f259ccf16414": "To use it like an app on iPhone, tap Share, then Add to Home Screen. If the home screen app asks to pair again, create a new link and paste its code there.",
   "95e792b0c8b0121a": "Crie um novo link para compartilhar a partir deste cliente.",
   "c70997735272aa6c": "Copie o token e faça o pareamento em outro cliente usando o host acessível deste backend.",
   "13488d9b83ff07dc": "Compartilhar",
@@ -8210,7 +8224,6 @@
   "f52759db029d044c": "Falha ao conectar ao host SSH.",
   "814d5e26041ae64b": "{count, plural, one {{count} cliente} other {{count} clientes}}",
   "df40538b2b895b76": "{count, plural, one {{count} link de pareamento} other {{count} links de pareamento}}",
-  "6ecdf1472c1b189c": "Abre o app hospedado, sem instalação",
   "d585dd679d4cc063": "Dispositivos na mesma rede",
   "43c36a26d25fba3a": "Dispositivos na sua rede privada",
   "35dba68d5e15dc72": "Acessível de qualquer lugar",

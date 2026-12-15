@@ -3269,7 +3269,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "sur l’ordinateur qui a ouvert cette page"]
+      "c": [
+        " ",
+        "sur l’ordinateur qui a ouvert cette page"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3281,7 +3284,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· quiconque l’exécute obtient cet accès"]
+      "c": [
+        " ",
+        "· quiconque l’exécute obtient cet accès"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "N’approuvez qu’une connexion que vous venez de lancer.",
@@ -7690,7 +7696,6 @@
   ],
   "ae85d885630b0e51": "{count, plural, one {{count} portée} other {{count} portées}}",
   "129431563dc043bc": "{label} : afficher {scopes}",
-  "02df8efa1f3f4ba1": "Impossible de copier le lien de l’app hébergée",
   "e19e13b2511e692f": "Impossible de copier l’URL d’appairage",
   "b463498eb60d012a": "Impossible de copier le code d’appairage",
   "aae314b2280acb6a": "Copie dans le presse-papiers indisponible",
@@ -7699,9 +7704,7 @@
   "c6c1dd8adab73cf5": "Lien créé à {time}",
   "94acd731773b99c7": "Portées du lien d’appairage",
   "e5b2f1800e17c1d2": "Afficher le lien",
-  "ac3fe9550e084679": "Lien d’appairage de l’app hébergée",
   "51b31345c7bed6f0": "Code d’appairage",
-  "edc2fb72b24c6b09": "La copie dans le presse-papiers n’est pas disponible ici. Ouvrez ou copiez manuellement ce lien de l’app hébergée sur l’appareil à connecter.",
   "b31f55ee6bd0d119": "La copie dans le presse-papiers n’est pas disponible ici. Ouvrez ou copiez manuellement cette URL d’appairage complète sur l’appareil à connecter.",
   "93839653a29993c7": "La copie dans le presse-papiers n’est pas disponible ici. Copiez manuellement ce code dans un autre client.",
   "cf981c8022da0c67": "Lien d’appairage. Scannez pour l’ouvrir sur un autre appareil",
@@ -7724,6 +7727,17 @@
   "84dc0da709ddecd1": "Configurer",
   "94289a28173e294d": "Désactiver",
   "568aae4a722512f5": "Portées accordées",
+  "efb91f7a3f4ba47e": [
+    "Scan the code with the phone's camera, or open the link on the device. The device must be able to reach ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", for example over Tailscale."
+  ],
+  "c98e78f00bbe4279": "The link opens this server's own web app and signs that browser in. It works once.",
+  "7c98f259ccf16414": "To use it like an app on iPhone, tap Share, then Add to Home Screen. If the home screen app asks to pair again, create a new link and paste its code there.",
   "95e792b0c8b0121a": "Créez un nouveau lien à partager depuis ce client.",
   "c70997735272aa6c": "Copiez le jeton et appairez-vous depuis un autre client avec l’hôte joignable de ce backend.",
   "13488d9b83ff07dc": "Partager",
@@ -8211,7 +8225,6 @@
   "f52759db029d044c": "Échec de la connexion à l’hôte SSH.",
   "814d5e26041ae64b": "{count, plural, one {{count} client} other {{count} clients}}",
   "df40538b2b895b76": "{count, plural, one {{count} lien d’appairage} other {{count} liens d’appairage}}",
-  "6ecdf1472c1b189c": "Ouvre l’app hébergée, sans installation",
   "d585dd679d4cc063": "Appareils sur le même réseau",
   "43c36a26d25fba3a": "Appareils sur votre réseau privé",
   "35dba68d5e15dc72": "Joignable de partout",

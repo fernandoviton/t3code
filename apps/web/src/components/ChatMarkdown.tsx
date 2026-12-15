@@ -1744,27 +1744,35 @@ const CHAT_MARKDOWN_COMPONENTS = {
       hostMediaUrl !== null
     ) {
       return (
-        <ChatMarkdownAssetImage
-          environmentId={environmentId}
-          resource={{
-            _tag: SOURCE_CONTROL_MEDIA_ASSET,
-            cwd,
-            url: hostMediaUrl,
-            ...(sourceControlMediaRepository ? { repository: sourceControlMediaRepository } : {}),
-          }}
+        <ChatMarkdownRemoteMediaGate
+          key={directUri}
+          uri={directUri}
           alt={altText}
           kind={kind}
           copyMarkdown={copyMarkdown}
-          standalone={standalone}
-          className={className}
-          style={authoredSizeStyle}
-          imageProps={imageProps}
-          srcFragment={markdownImageSourceFragment(classifiedSrc)}
-          originalUrl={resolveProtocolRelativeMediaUrl(directUri)}
-          framed={false}
-          fallbackSrc={hostMediaUrl}
-          onImageExpand={imageExpand}
-        />
+        >
+          <ChatMarkdownAssetImage
+            environmentId={environmentId}
+            resource={{
+              _tag: SOURCE_CONTROL_MEDIA_ASSET,
+              cwd,
+              url: hostMediaUrl,
+              ...(sourceControlMediaRepository ? { repository: sourceControlMediaRepository } : {}),
+            }}
+            alt={altText}
+            kind={kind}
+            copyMarkdown={copyMarkdown}
+            standalone={standalone}
+            className={className}
+            style={authoredSizeStyle}
+            imageProps={imageProps}
+            srcFragment={markdownImageSourceFragment(classifiedSrc)}
+            originalUrl={resolveProtocolRelativeMediaUrl(directUri)}
+            framed={false}
+            fallbackSrc={hostMediaUrl}
+            onImageExpand={imageExpand}
+          />
+        </ChatMarkdownRemoteMediaGate>
       );
     }
     if (imageSource._tag === "Direct") {

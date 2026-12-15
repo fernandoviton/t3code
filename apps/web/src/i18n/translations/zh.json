@@ -3273,7 +3273,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "位于打开此页面的计算机上"]
+      "c": [
+        " ",
+        "位于打开此页面的计算机上"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3285,7 +3288,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· 运行它的任何人都会获得此访问权限"]
+      "c": [
+        " ",
+        "· 运行它的任何人都会获得此访问权限"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "请只批准你刚刚发起的登录。",
@@ -7703,7 +7709,6 @@
   ],
   "ae85d885630b0e51": "{count, plural, other {{count} 个范围}}",
   "129431563dc043bc": "{label}：显示 {scopes}",
-  "02df8efa1f3f4ba1": "无法复制托管版应用链接",
   "e19e13b2511e692f": "无法复制配对 URL",
   "b463498eb60d012a": "无法复制配对码",
   "aae314b2280acb6a": "无法复制到剪贴板",
@@ -7712,9 +7717,7 @@
   "c6c1dd8adab73cf5": "链接创建于 {time}",
   "94acd731773b99c7": "配对链接权限范围",
   "e5b2f1800e17c1d2": "显示链接",
-  "ac3fe9550e084679": "托管版应用配对链接",
   "51b31345c7bed6f0": "配对码",
-  "edc2fb72b24c6b09": "这里无法复制到剪贴板。请在要连接的设备上打开或手动复制此托管版应用链接。",
   "b31f55ee6bd0d119": "这里无法复制到剪贴板。请在要连接的设备上打开或手动复制此完整配对 URL。",
   "93839653a29993c7": "这里无法复制到剪贴板。请手动将此配对码复制到另一个客户端。",
   "cf981c8022da0c67": "配对链接。在其他设备上扫描即可打开",
@@ -7737,6 +7740,17 @@
   "84dc0da709ddecd1": "设置",
   "94289a28173e294d": "停用",
   "568aae4a722512f5": "已授予的权限范围",
+  "efb91f7a3f4ba47e": [
+    "Scan the code with the phone's camera, or open the link on the device. The device must be able to reach ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", for example over Tailscale."
+  ],
+  "c98e78f00bbe4279": "The link opens this server's own web app and signs that browser in. It works once.",
+  "7c98f259ccf16414": "To use it like an app on iPhone, tap Share, then Add to Home Screen. If the home screen app asks to pair again, create a new link and paste its code there.",
   "95e792b0c8b0121a": "创建新链接，即可从此客户端分享。",
   "c70997735272aa6c": "复制 token，在另一个客户端中使用此后端可访问的主机地址配对。",
   "13488d9b83ff07dc": "分享",
@@ -8228,7 +8242,6 @@
   "f52759db029d044c": "无法连接 SSH 主机。",
   "814d5e26041ae64b": "{count, plural, other {{count} 个客户端}}",
   "df40538b2b895b76": "{count, plural, other {{count} 个配对链接}}",
-  "6ecdf1472c1b189c": "打开托管版应用，无需安装",
   "d585dd679d4cc063": "同一网络中的设备",
   "43c36a26d25fba3a": "你的专用网络中的设备",
   "35dba68d5e15dc72": "可从任何位置访问",
