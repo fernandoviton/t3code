@@ -163,24 +163,52 @@ function makeWindow(
   };
 }
 
-/** Stream utilization is 0-1. Drop unnamed overage buckets until probed to avoid unreconcilable rows. */
+// The CLI marks `unifiedWindows` internal, so the SDK typings omit it.
+const decodeUnifiedWindows = Schema.decodeUnknownOption(
+  Schema.Record(
+    Schema.String,
+    Schema.Struct({ utilization: Schema.Finite, resetsAt: Schema.optional(Schema.Finite) }),
+  ),
+);
+
+function eventWindow(
+  type: string,
+  utilization: number,
+  resetsAtSeconds: number | undefined,
+  names: ClaudeScopedLimitNames,
+): ServerProviderUsageWindow | undefined {
+  const usedPercent = utilization * 100;
+  const resetsAt = isoFromEpochSeconds(resetsAtSeconds);
+  if (type in WINDOWS) return makeWindow(type, usedPercent, resetsAt);
+  if (type === OVERAGE_INCLUDED_EVENT_TYPE && names.overageIncluded) {
+    return scopedWindow(names.overageIncluded, usedPercent, resetsAt);
+  }
+  return undefined;
+}
+
+/**
+ * Stream utilization is 0-1. The top-level fields describe only the most constraining window, so
+ * once the weekly window passes a warning the session reading arrives only in `unifiedWindows`.
+ * Drop unnamed overage buckets until probed to avoid unreconcilable rows.
+ */
 export function claudeRateLimitEventToUpdate(
   info: SDKRateLimitInfo,
   names: ClaudeScopedLimitNames,
 ): ProviderUsageLimitsUpdate | undefined {
-  const type: string | undefined = info.rateLimitType;
-  if (!type || typeof info.utilization !== "number") {
-    return undefined;
+  const byId = new Map<string, ServerProviderUsageWindow>();
+  const unified = Option.getOrElse(
+    decodeUnifiedWindows((info as { readonly unifiedWindows?: unknown }).unifiedWindows),
+    () => ({}),
+  );
+  for (const [type, reading] of Object.entries(unified)) {
+    const window = eventWindow(type, reading.utilization, reading.resetsAt, names);
+    if (window) byId.set(window.id, window);
   }
-  const usedPercent = info.utilization * 100;
-  const resetsAt = isoFromEpochSeconds(info.resetsAt);
-  if (type in WINDOWS) {
-    return { windows: [makeWindow(type, usedPercent, resetsAt)] };
+  if (info.rateLimitType && typeof info.utilization === "number") {
+    const window = eventWindow(info.rateLimitType, info.utilization, info.resetsAt, names);
+    if (window && !byId.has(window.id)) byId.set(window.id, window);
   }
-  if (type === OVERAGE_INCLUDED_EVENT_TYPE && names.overageIncluded) {
-    return { windows: [scopedWindow(names.overageIncluded, usedPercent, resetsAt)] };
-  }
-  return undefined;
+  return byId.size > 0 ? { windows: [...byId.values()] } : undefined;
 }
 
 /** get_usage percentages are already 0-100. */

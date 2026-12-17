@@ -240,7 +240,8 @@ describe("claudeUsageResponseToLimits", () => {
 });
 
 describe("claudeRateLimitEventToUpdate", () => {
-  it("scales the 0–1 utilization and epoch-second reset onto the probe's window id", () => {
+  it("scales 0–1 utilization and epoch-second resets for every window the event carries", () => {
+    // Past a weekly warning the CLI names only the weekly window; the session rides in unifiedWindows.
     expect(
       claudeRateLimitEventToUpdate(
         {
@@ -248,11 +249,25 @@ describe("claudeRateLimitEventToUpdate", () => {
           rateLimitType: "seven_day",
           utilization: 0.85,
           resetsAt: 1_784_000_000,
+          ...({
+            unifiedWindows: {
+              five_hour: { utilization: 0.23, resetsAt: 1_783_990_000, status: "allowed" },
+              seven_day: { utilization: 0.85, resetsAt: 1_784_000_000, status: "allowed_warning" },
+            },
+          } as object),
         },
         noNames,
       ),
     ).toEqual({
       windows: [
+        {
+          id: "five_hour",
+          kind: "session",
+          label: "Session",
+          usedPercent: 23,
+          windowDurationMins: 300,
+          resetsAt: "2026-07-14T00:46:40.000Z",
+        },
         {
           id: "seven_day",
           kind: "weekly",
