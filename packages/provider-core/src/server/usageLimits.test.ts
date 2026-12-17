@@ -83,10 +83,22 @@ describe("applyUsageLimitsUpdate", () => {
     ).toBe(published);
   });
 
-  it("marks a first sparse update as unavailable", () => {
+  it("marks a sparse update unavailable unless it clears the probe failure", () => {
     expect(
       applyUsageLimitsUpdate({ previous: undefined, checkedAt, update: { windows: [weekly] } }),
     ).toEqual({ checkedAt, windows: [weekly], unavailable: { reason: "probeFailed" } });
+    const failed = {
+      checkedAt,
+      windows: [weekly],
+      unavailable: { reason: "probeFailed" as const },
+    };
+    expect(
+      applyUsageLimitsUpdate({
+        previous: failed,
+        checkedAt,
+        update: { windows: [session, weekly], clearsProbeFailure: true },
+      }),
+    ).toEqual(published);
   });
 
   it("preserves reset credits and a $0 cap when a streamed window update changes usage", () => {

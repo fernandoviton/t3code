@@ -277,6 +277,7 @@ describe("claudeRateLimitEventToUpdate", () => {
           resetsAt: "2026-07-14T03:33:20.000Z",
         },
       ],
+      clearsProbeFailure: true,
     });
   });
 

@@ -194,21 +194,25 @@ function eventWindow(
 export function claudeRateLimitEventToUpdate(
   info: SDKRateLimitInfo,
   names: ClaudeScopedLimitNames,
-): ProviderUsageLimitsUpdate | undefined {
+): (ProviderUsageLimitsUpdate & { readonly clearsProbeFailure?: boolean }) | undefined {
   const byId = new Map<string, ServerProviderUsageWindow>();
   const unified = Option.getOrElse(
     decodeUnifiedWindows((info as { readonly unifiedWindows?: unknown }).unifiedWindows),
     () => ({}),
   );
+  let unifiedComplete = "five_hour" in unified && "seven_day" in unified;
   for (const [type, reading] of Object.entries(unified)) {
     const window = eventWindow(type, reading.utilization, reading.resetsAt, names);
     if (window) byId.set(window.id, window);
+    else unifiedComplete = false;
   }
   if (info.rateLimitType && typeof info.utilization === "number") {
     const window = eventWindow(info.rateLimitType, info.utilization, info.resetsAt, names);
     if (window && !byId.has(window.id)) byId.set(window.id, window);
   }
-  return byId.size > 0 ? { windows: [...byId.values()] } : undefined;
+  if (byId.size === 0) return undefined;
+  // The CLI's get_usage probe can fail for days; a reading of every window recovers the display.
+  return { windows: [...byId.values()], ...(unifiedComplete ? { clearsProbeFailure: true } : {}) };
 }
 
 /** get_usage percentages are already 0-100. */

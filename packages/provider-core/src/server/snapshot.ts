@@ -13,6 +13,8 @@ export type ProviderUsageLimitsReport = ProviderUsageLimitsUpdate & {
   readonly authLabel?: string;
   /** A full reading replaces sparse windows and clears a previous probe failure. */
   readonly complete?: boolean;
+  /** Carries every window the account is judged by, so it clears a probe failure without replacing other windows. */
+  readonly clearsProbeFailure?: boolean;
 };
 
 export interface ManagedServerProvider {
