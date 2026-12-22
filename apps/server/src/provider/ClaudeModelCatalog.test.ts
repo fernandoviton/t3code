@@ -169,6 +169,26 @@ describe("Claude model catalog", () => {
       ),
       "claude-fable-5-2",
     );
+    // Claude Code 2.1.355 points `opus` and `sonnet` at the 5.6 models.
+    const at2_1_355 = resolveClaudeModelsForVersion(BUNDLED_CLAUDE_MODEL_CATALOG, "2.1.355").map(
+      (model) => model.slug,
+    );
+    assert.include(at2_1_355, "claude-opus-5-6");
+    assert.include(at2_1_355, "claude-sonnet-5-6");
+    assert.strictEqual(
+      resolveClaudeModelSlug(BUNDLED_CLAUDE_MODEL_CATALOG, "opus"),
+      "claude-opus-5-6",
+    );
+    assert.strictEqual(
+      resolveClaudeModelSlug(BUNDLED_CLAUDE_MODEL_CATALOG, "sonnet"),
+      "claude-sonnet-5-6",
+    );
+    assert.notInclude(
+      resolveClaudeModelsForVersion(BUNDLED_CLAUDE_MODEL_CATALOG, "2.1.332").map(
+        (model) => model.slug,
+      ),
+      "claude-opus-5-6",
+    );
   });
 
   it("resolves aliases and declarative adapter mappings", () => {
