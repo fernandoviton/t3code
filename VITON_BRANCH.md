@@ -270,19 +270,16 @@ jq -r '[.source, (.host // "-")] | @tsv' egress-*.ndjson | sort | uniq -c | sort
 
 ### Sidebar usage rings
 
-The Usage button at the bottom-left of the sidebar shows Claude's
-subscription limits as two rings, like Claude Code's `/usage`:
+The sidebar's Usage button shows one gauge per provider reporting limits,
+Claude Code first and Codex second. The outer ring shows session usage in
+Claude orange or the theme foreground for Codex. The inner blue ring shows
+weekly usage, preferring Claude's all-models window. Each ring turns red at
+90% used.
 
-- **Outer ring:** 5-hour session, in Claude orange.
-- **Inner ring:** all-models weekly window, in blue.
-- A ring turns red at 90% used or more.
-- Hovering lists both percentages with their reset times. The popup is the
-  whole view: clicking does nothing.
-- Opening the popup forces a fresh read of each Claude instance, at most once
-  per 30 seconds (tracked in memory), with a spinner in the popup while it
-  runs.
-- With no Claude limits reported it falls back to the plain chart icon,
-  which opens the Usage page.
+Hover for percentages and reset times grouped by provider. When neither
+provider reports limits, the button shows a chart icon. Hovering or clicking
+requests fresh readings even in this state, at most once every 30 seconds per
+instance. Clicking always opens the Usage page.
 
 The data is the provider snapshot T3 already streams to the web app
 (`ServerProvider.usageLimits`, read through
@@ -295,7 +292,6 @@ cache.
 
 Ideas for later:
 
-- Show other providers' limits (Codex etc.) when Claude isn't configured.
 - Amber warning tier before red.
 
 ### One-off scheduled messages (dropped)

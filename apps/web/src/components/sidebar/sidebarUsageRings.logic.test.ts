@@ -9,8 +9,8 @@ import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  claudeUsageRefreshTargets,
-  selectClaudeUsageRings,
+  usageRefreshTargets,
+  selectUsageRings,
   USAGE_HOVER_REFRESH_MS,
 } from "./sidebarUsageRings.logic";
 
@@ -69,9 +69,9 @@ function presentations(...environments: (readonly ServerProvider[])[]): LimitPre
   );
 }
 
-describe("selectClaudeUsageRings", () => {
+describe("selectUsageRings", () => {
   it("reads Claude's session and all-models weekly windows", () => {
-    const rings = selectClaudeUsageRings(
+    const [rings] = selectUsageRings(
       presentations([provider("claudeAgent", [session, weeklyOpus, weekly])]),
       now,
     );
@@ -80,23 +80,66 @@ describe("selectClaudeUsageRings", () => {
     expect(rings?.weekly?.usedPercent).toBe(8);
   });
 
-  it("ignores other providers' limits", () => {
-    expect(selectClaudeUsageRings(presentations([provider("codex", [session])]), now)).toBeNull();
+  it("pools each driver separately and always lists Claude before Codex", () => {
+    const rings = selectUsageRings(
+      presentations(
+        [
+          provider("codex", [
+            { ...session, id: "primary", usedPercent: 30 },
+            { ...weekly, id: "secondary", usedPercent: 40 },
+          ]),
+        ],
+        [provider("claudeAgent", [session, weekly])],
+        [provider("codex", [{ ...weekly, id: "primary", usedPercent: 60 }])],
+      ),
+      now,
+    );
+    expect(
+      rings.map(({ driver, session, weekly }) => [
+        driver,
+        session?.usedPercent,
+        weekly?.usedPercent,
+      ]),
+    ).toEqual([
+      ["claudeAgent", 19, 8],
+      ["codex", 30, 50],
+    ]);
   });
 
-  it("is null when Claude reports no limits", () => {
-    expect(selectClaudeUsageRings(presentations([provider("claudeAgent", null)]), now)).toBeNull();
-    expect(selectClaudeUsageRings(presentations([provider("claudeAgent", [])]), now)).toBeNull();
+  it("returns Codex alone when only Codex has a session or weekly window", () => {
+    const [rings] = selectUsageRings(
+      presentations([
+        provider("claudeAgent", []),
+        provider("codex", [{ ...weekly, id: "primary" }]),
+      ]),
+      now,
+    );
+    expect(rings).toMatchObject({ driver: "codex", session: null, weekly: { usedPercent: 8 } });
+  });
+
+  it("omits missing limits, monthly-only Codex and other drivers", () => {
+    expect(
+      selectUsageRings(
+        presentations([
+          provider("claudeAgent", null),
+          provider("codex", [
+            { ...weekly, id: "primary", kind: "monthly", windowDurationMins: 43_200 },
+          ]),
+          provider("cursor", [session]),
+        ]),
+        now,
+      ),
+    ).toEqual([]);
   });
 
   it("keeps whichever window is present", () => {
-    const rings = selectClaudeUsageRings(presentations([provider("claudeAgent", [weekly])]), now);
+    const [rings] = selectUsageRings(presentations([provider("claudeAgent", [weekly])]), now);
     expect(rings?.session).toBeNull();
     expect(rings?.weekly?.usedPercent).toBe(8);
   });
 });
 
-describe("claudeUsageRefreshTargets", () => {
+describe("usageRefreshTargets", () => {
   const environment = (phase: string, providers: readonly ServerProvider[]) => ({
     connection: { phase },
     serverConfig: { providers },
@@ -106,8 +149,23 @@ describe("claudeUsageRefreshTargets", () => {
       EnvironmentId.make("local"),
       environment("connected", [
         provider("claudeAgent", [session]),
-        provider("codex", [session]),
-        provider("cursor", null),
+        provider("codex", null),
+        provider("cursor", [session]),
+        {
+          ...provider("codex", null),
+          instanceId: ProviderInstanceId.make("disabled"),
+          enabled: false,
+        },
+        {
+          ...provider("claudeAgent", null),
+          instanceId: ProviderInstanceId.make("uninstalled"),
+          installed: false,
+        },
+        {
+          ...provider("codex", null),
+          instanceId: ProviderInstanceId.make("unavailable"),
+          availability: "unavailable",
+        },
       ]),
     ],
     [
@@ -116,20 +174,27 @@ describe("claudeUsageRefreshTargets", () => {
     ],
   ]);
 
-  it("targets Claude instances that report usage on connected environments", () => {
-    expect(claudeUsageRefreshTargets(connected, new Map(), now)).toEqual([
+  it("targets eligible Claude and Codex instances even when usage readings are missing", () => {
+    expect(usageRefreshTargets(connected, new Map(), now)).toEqual([
       {
         key: "local:claudeAgent",
         environmentId: EnvironmentId.make("local"),
         instanceId: ProviderInstanceId.make("claudeAgent"),
+      },
+      {
+        key: "local:codex",
+        environmentId: EnvironmentId.make("local"),
+        instanceId: ProviderInstanceId.make("codex"),
       },
     ]);
   });
 
   it("skips an instance refreshed within the window", () => {
     const recent = new Map([["local:claudeAgent", now - USAGE_HOVER_REFRESH_MS + 1]]);
-    expect(claudeUsageRefreshTargets(connected, recent, now)).toEqual([]);
+    expect(usageRefreshTargets(connected, recent, now).map(({ key }) => key)).toEqual([
+      "local:codex",
+    ]);
     const stale = new Map([["local:claudeAgent", now - USAGE_HOVER_REFRESH_MS]]);
-    expect(claudeUsageRefreshTargets(connected, stale, now)).toHaveLength(1);
+    expect(usageRefreshTargets(connected, stale, now)).toHaveLength(2);
   });
 });

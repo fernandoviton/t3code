@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { LimitPoolWindow } from "@t3tools/shared/usageLimits";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import { ChartNoAxesColumnIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -14,12 +14,15 @@ import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
 import {
-  claudeUsageRefreshTargets,
-  selectClaudeUsageRings,
+  selectUsageRings,
+  usageRefreshTargets,
   USAGE_RING_WARN_PERCENT,
 } from "./sidebarUsageRings.logic";
 
-const SESSION_COLOR = PROVIDER_PRESENTATION.claude.color;
+const RING_PROVIDERS = {
+  claudeAgent: PROVIDER_PRESENTATION.claude,
+  codex: PROVIDER_PRESENTATION.codex,
+};
 const WEEKLY_COLOR = PROVIDER_PRESENTATION.opencode.color;
 const WARN_COLOR = "var(--destructive)";
 
@@ -107,7 +110,7 @@ function LegendRow({
 
 const MINUTE = 60_000;
 
-// When each Claude instance was last asked to re-read usage. In memory only,
+// When each provider instance was last asked to re-read usage. In memory only,
 // shared across mounts so remounting the sidebar does not re-probe.
 const lastUsageRefreshAt = new Map<string, number>();
 
@@ -122,7 +125,7 @@ function useMinuteClock(): number {
 }
 
 /**
- * The footer's Usage button: session and weekly Claude rings whose hover popup is the whole view.
+ * The footer's Usage button shows session and weekly rings for each available provider.
  * Opening it forces a fresh read (at most every 30s per instance), since background checks pause
  * while T3 is unfocused. Without limits it is the plain chart icon that opens the Usage page.
  */
@@ -132,7 +135,7 @@ export function SidebarUsageItem({ onClick }: { readonly onClick: () => void }) 
   // Limits arrive through the presentation stream; the minute clock only keeps
   // the reset times and pooling honest between updates.
   const now = useMinuteClock();
-  const rings = selectClaudeUsageRings(presentations, now);
+  const rings = selectUsageRings(presentations, now);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
@@ -140,7 +143,7 @@ export function SidebarUsageItem({ onClick }: { readonly onClick: () => void }) 
 
   const refreshUsage = () => {
     const startedAt = Date.now();
-    for (const target of claudeUsageRefreshTargets(presentations, lastUsageRefreshAt, startedAt)) {
+    for (const target of usageRefreshTargets(presentations, lastUsageRefreshAt, startedAt)) {
       lastUsageRefreshAt.set(target.key, startedAt);
       setRefreshing((count) => count + 1);
       void refreshProviders({
@@ -149,31 +152,44 @@ export function SidebarUsageItem({ onClick }: { readonly onClick: () => void }) 
       }).finally(() => setRefreshing((count) => count - 1));
     }
   };
-  const label = rings
-    ? [
-        gt("Usage"),
-        rings.session ? gt("session {percent}%", { percent: rings.session.usedPercent }) : null,
-        rings.weekly ? gt("weekly {percent}%", { percent: rings.weekly.usedPercent }) : null,
-      ]
-        .filter(Boolean)
-        .join(", ")
-    : gt("Usage");
+  const usageLabel = gt("Usage");
+  const label = [usageLabel];
+  for (const { driver, session, weekly } of rings) {
+    label.push(RING_PROVIDERS[driver].label);
+    if (session) label.push(gt("session {percent}%", { percent: session.usedPercent }));
+    if (weekly) label.push(gt("weekly {percent}%", { percent: weekly.usedPercent }));
+  }
 
   return (
     <SidebarMenuItem className="shrink-0">
       <Tooltip
         onOpenChange={(open) => {
-          if (open && rings) refreshUsage();
+          if (open) refreshUsage();
         }}
       >
         <TooltipTrigger
           render={
-            <SidebarMenuButton aria-label={label} onClick={rings ? undefined : onClick} size="icon">
-              {rings ? (
-                <svg viewBox="0 0 18 18" className="size-[18px]" aria-hidden>
-                  <Ring radius={8} window={rings.session} color={SESSION_COLOR} />
-                  <Ring radius={4.5} window={rings.weekly} color={WEEKLY_COLOR} />
-                </svg>
+            <SidebarMenuButton
+              aria-label={label.join(", ")}
+              onClick={() => {
+                refreshUsage();
+                onClick();
+              }}
+              size="icon"
+            >
+              {rings.length > 0 ? (
+                <span className="flex shrink-0 items-center gap-0.5" aria-hidden>
+                  {rings.map(({ driver, session, weekly }) => (
+                    <svg
+                      key={driver}
+                      viewBox="0 0 18 18"
+                      className={rings.length > 1 ? "size-3.5" : "size-[18px]"}
+                    >
+                      <Ring radius={8} window={session} color={RING_PROVIDERS[driver].color} />
+                      <Ring radius={4.5} window={weekly} color={WEEKLY_COLOR} />
+                    </svg>
+                  ))}
+                </span>
               ) : (
                 <ChartNoAxesColumnIcon />
               )}
@@ -181,28 +197,24 @@ export function SidebarUsageItem({ onClick }: { readonly onClick: () => void }) 
           }
         />
         <TooltipPopup side="top">
-          {rings ? (
-            <span className="flex flex-col gap-1">
-              <span className="flex items-center gap-2 font-medium">
-                <T>Claude usage</T>
-                {refreshing > 0 ? <Spinner size="xs" tone="muted" /> : null}
-              </span>
-              <LegendRow
-                label={gt("Session")}
-                window={rings.session}
-                color={SESSION_COLOR}
-                now={now}
-              />
-              <LegendRow
-                label={gt("Weekly")}
-                window={rings.weekly}
-                color={WEEKLY_COLOR}
-                now={now}
-              />
+          <span className="flex flex-col gap-2">
+            <span className="flex items-center gap-2 font-medium">
+              {usageLabel}
+              {refreshing > 0 ? <Spinner size="xs" tone="muted" /> : null}
             </span>
-          ) : (
-            gt("Usage")
-          )}
+            {rings.map(({ driver, session, weekly }) => (
+              <span key={driver} className="flex flex-col gap-1">
+                <span className="font-medium">{RING_PROVIDERS[driver].label}</span>
+                <LegendRow
+                  label={gt("Session")}
+                  window={session}
+                  color={RING_PROVIDERS[driver].color}
+                  now={now}
+                />
+                <LegendRow label={gt("Weekly")} window={weekly} color={WEEKLY_COLOR} now={now} />
+              </span>
+            ))}
+          </span>
         </TooltipPopup>
       </Tooltip>
     </SidebarMenuItem>
