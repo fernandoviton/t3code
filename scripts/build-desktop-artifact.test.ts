@@ -556,6 +556,36 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("points only Windows x64 previews at the Viton releases", () =>
+    Effect.gen(function* () {
+      const publish = (platform: "win" | "linux", version: string, arch: "x64" | "arm64") =>
+        createBuildConfig(
+          platform,
+          platform === "win" ? "nsis" : "AppImage",
+          version,
+          false,
+          true,
+          undefined,
+          undefined,
+          false,
+          arch,
+        ).pipe(Effect.map((config) => config.publish));
+
+      assert.deepStrictEqual(yield* publish("win", "0.1.13-preview.20261231.42", "x64"), [
+        { provider: "github", owner: "fernandoviton", repo: "t3code" },
+      ]);
+      assert.isNull(yield* publish("win", "0.1.13-preview.20261231.42", "arm64"));
+      assert.isNull(yield* publish("linux", "0.1.13-preview.20261231.42", "x64"));
+      assert.isNull(yield* publish("win", "0.1.13-pr.8182.1", "x64"));
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "someone/else" } }),
+        ),
+      ),
+    ),
+  );
+
   it.effect("names the Electron window class in the Linux desktop entry", () =>
     Effect.gen(function* () {
       const linux = yield* createBuildConfig(

@@ -1,6 +1,6 @@
 # `viton` branch
 
-Fernando's private fork of T3 Code. **It is fully forked from upstream
+Fernando's personal fork of T3 Code. **It is fully forked from upstream
 (`pingdotgg/t3code`) as of 2026-12-13: we no longer merge upstream
 releases.** Commit straight to `viton`; no PRs.
 
@@ -76,9 +76,17 @@ tag=viton-build-$(date +%Y%m%d)-1   # bump the suffix for a second build that da
 git tag "$tag" && git push fork "$tag"
 ```
 
-- The version is `<base release>-preview.<date>.<run>`, e.g.
-  `0.1.0-preview.20261016.1`. Upstream ships `-preview.` builds without an
-  update feed, so the app won't auto-update back to official T3.
+- The repository and installers are public. To bootstrap automatic updates,
+  install the first updater-enabled Windows build manually. Older builds have
+  no update feed.
+- Windows x64 builds use `<base release>-preview.<date>.<run>`. They check
+  this fork's GitHub releases over HTTPS and download newer Viton installers
+  in the background. Use Settings to check manually. Restart to install when
+  ready. Publishing a tag is intentional, separate from pushing `viton`.
+- Keep the `SHA512: <base64>` line in the release notes. It verifies the
+  downloaded installer against the release, so anyone who controls the release
+  can replace both. We trust the GitHub repository and its build workflow.
+  No signing service, desktop GitHub credentials or VM feed is required.
 - It has the same app ID as official T3, so installing it replaces an
   official install and keeps the same settings and data.
 - Unsigned, so Windows SmartScreen warns on first run ("More info" → "Run

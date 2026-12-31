@@ -25,6 +25,7 @@ import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
 import * as DesktopUpdates from "./DesktopUpdates.ts";
 import { flushCallbacks, makeHarness } from "./updatesTestHarness.ts";
+import { vitonUpdateFeed } from "./vitonUpdateProvider.ts";
 
 const encodeUpdateState = Schema.encodeEffect(DesktopUpdateStateSchema);
 
@@ -1542,6 +1543,141 @@ describe("DesktopUpdates under a managed policy", () => {
         assert.isTrue(stable.enabled);
         assert.isUndefined(stable.channelBlockedByPolicy);
         assert.equal(harness.checkCount(), 1);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+});
+
+describe("DesktopUpdates in Viton builds", () => {
+  const vitonBuild = {
+    platform: "win32",
+    appVersion: "0.1.13-preview.20261230.41",
+    appUpdateYml:
+      "provider: generic\nurl: https://example.com/\nupdaterCacheDirName: t3code-updater\n",
+  } as const;
+
+  it.effect("reads only its own releases and never another track", () => {
+    const harness = makeHarness({
+      ...vitonBuild,
+      savedChannel: "nightly",
+      env: { T3CODE_DESKTOP_MOCK_UPDATES: "true" },
+      policy: {
+        ...DesktopUpdatePolicy.unmanagedUpdatePolicy,
+        feedUrl: "https://updates.example.com/t3code",
+      },
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        assert.equal((yield* updates.getState).channel, "latest");
+        assert.isTrue((yield* updates.getState).enabled);
+
+        const error = yield* updates.setChannel("nightly").pipe(Effect.flip);
+        assert.equal(error._tag, "DesktopUpdateChannelManagedError");
+        yield* updates.setChannel("latest");
+        assert.equal((yield* updates.getState).channel, "latest");
+        assert.lengthOf(harness.feedUrls(), 1);
+        assert.strictEqual(harness.feedUrls()[0], vitonUpdateFeed);
+        assert.isTrue(harness.allowPrerelease());
+        assert.isFalse(harness.fullChangelog());
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect.each([
+    { poller: "startup", offeredOnCheck: 1, wait: "15 seconds" },
+    { poller: "poll", offeredOnCheck: 2, wait: "4 hours" },
+  ] as const)(
+    "downloads in full after a $poller check and installs only when asked",
+    ({ offeredOnCheck, wait }) => {
+      const version = "0.1.13-preview.20261231.42";
+      const harness: ReturnType<typeof makeHarness> = makeHarness({
+        ...vitonBuild,
+        checkForUpdates: Effect.sync(() => {
+          if (harness.checkCount() >= offeredOnCheck) harness.emit("update-available", { version });
+          else harness.emit("update-not-available");
+        }),
+        downloadUpdate: Effect.sync(() => harness.emit("update-downloaded", { version })),
+      });
+
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          yield* TestClock.adjust(wait);
+
+          assert.equal((yield* updates.getState).status, "downloaded");
+          assert.equal(harness.checkCount(), offeredOnCheck);
+          assert.equal(harness.downloadCount(), 1);
+          assert.isTrue(harness.disabledDifferentialDownloads.every((disabled) => disabled));
+          assert.isFalse(harness.autoInstallOnAppQuit());
+
+          yield* TestClock.adjust("4 hours");
+          assert.equal(harness.downloadCount(), 1);
+          assert.equal(harness.quitAndInstalls(), 0);
+
+          yield* updates.install;
+          assert.equal(harness.quitAndInstalls(), 1);
+        }),
+      ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+    },
+  );
+
+  it.effect("leaves the download to the user after a manual check", () => {
+    const version = "0.1.13-preview.20261231.42";
+    const harness: ReturnType<typeof makeHarness> = makeHarness({
+      ...vitonBuild,
+      checkForUpdates: Effect.sync(() => harness.emit("update-available", { version })),
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        assert.equal((yield* updates.check("menu")).state.status, "available");
+        assert.equal(harness.downloadCount(), 0);
+        assert.isTrue((yield* updates.download).completed);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("never offers an older build, even to a check that asks for one", () => {
+    const harness = makeHarness(vitonBuild);
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* updates.check("remote-update", { allowDowngrade: true });
+        assert.deepEqual(harness.checkAllowedDowngrade, [false]);
+
+        const state = yield* nextPublishedState(() =>
+          harness.emit("update-available", { version: "0.1.13-preview.20261229.40" }),
+        );
+        assert.equal(state.status, "up-to-date");
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect.each([
+    { name: "without the packaged update config", platform: "win32" },
+    { name: "on Linux", platform: "linux" },
+  ] as const)("stays off $name", ({ platform }) => {
+    const harness = makeHarness({
+      platform,
+      appVersion: vitonBuild.appVersion,
+      env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        assert.equal((yield* updates.getState).status, "disabled");
+        assert.isFalse((yield* updates.check("menu")).checked);
+        assert.equal(harness.checkCount(), 0);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
